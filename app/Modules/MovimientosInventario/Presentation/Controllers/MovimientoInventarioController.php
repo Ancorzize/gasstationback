@@ -20,8 +20,23 @@ class MovimientoInventarioController extends Controller
     public function index(Request $request)
     {
         try {
-            if (!$request->user()->can('ver_movimientos_inventario')) {
+            $hasProductFilter = $request->filled('producto_id');
+            if (
+                !$request->user()->can('ver_movimientos_inventario')
+                && !($hasProductFilter && $request->user()->can('ver_productos'))
+            ) {
                 return ApiResponse::error('Sin permisos.', 403);
+            }
+
+            $tipoParam = $request->get('tipo_movimiento');
+            if ($request->boolean('incluir_todos')) {
+                $tiposMovimiento = !empty($tipoParam)
+                    ? (is_array($tipoParam) ? $tipoParam : [$tipoParam])
+                    : null;
+            } elseif (!empty($tipoParam)) {
+                $tiposMovimiento = is_array($tipoParam) ? $tipoParam : [$tipoParam];
+            } else {
+                $tiposMovimiento = ['entrada', 'traslado'];
             }
 
             $filters = [
@@ -32,11 +47,7 @@ class MovimientoInventarioController extends Controller
                 'user_id' => $request->get('user_id'),
                 'fecha_desde' => $request->get('fecha_desde'),
                 'fecha_hasta' => $request->get('fecha_hasta'),
-
-                'tipo_movimiento' => [
-                    'entrada',
-                    'traslado',
-                ],
+                'tipo_movimiento' => $tiposMovimiento,
             ];
 
             $movimientos = $this->movimientoInventarioService
