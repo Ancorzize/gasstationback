@@ -384,6 +384,7 @@ Route::middleware(['auth:sanctum'])->prefix('destinos-recaudo')->group(function 
 
 Route::middleware(['auth:sanctum'])->prefix('dashboard')->group(function () {
     Route::get('/dashboard',[DashboardController::class, 'index']);
+    Route::put('/preferencias', [DashboardController::class, 'savePreferences']);
     Route::get('/roles',[DashboardConfigController::class, 'roles']);
     Route::get('/configuracion/{roleId}', [DashboardConfigController::class, 'configuracion']);
     Route::put('/configuracion/{roleId}', [DashboardConfigController::class, 'guardar']);

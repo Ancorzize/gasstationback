@@ -102,6 +102,16 @@ class DashboardIndicatorService
 
             'clientes_mayor_deuda' => $this->clientesMayorDeuda(),
 
+            'ventas_combustible' => $this->dashboardRepository->ventasCombustibleTurnos($this->fechaDesde, $this->fechaHasta),
+
+            'ventas_lubricantes' => $this->dashboardRepository->ventasLubricantes($this->fechaDesde, $this->fechaHasta),
+
+            'deuda_compras_proveedores' => $this->dashboardRepository->deudaComprasProveedores($this->fechaDesde, $this->fechaHasta),
+
+            'prestamos_clientes' => $this->dashboardRepository->prestamosClientes($this->fechaDesde, $this->fechaHasta),
+
+            'sobrantes_faltantes_empleados' => $this->dashboardRepository->sobrantesFaltantesEmpleados($this->fechaDesde, $this->fechaHasta),
+
             default => null,
         };
     }

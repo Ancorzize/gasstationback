@@ -17,6 +17,12 @@ use App\Models\MovimientoCartera;
 use App\Models\PagoVenta;
 use App\Models\DetalleVenta;
 use App\Models\MovimientoCaja;
+use App\Models\DashboardWidgetUser;
+use App\Models\LecturaManguera;
+use App\Models\PrestamoCliente;
+use App\Models\MovimientoSobranteFaltante;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardRepository implements DashboardRepositoryInterface
 {
@@ -1931,5 +1937,207 @@ class DashboardRepository implements DashboardRepositoryInterface
     function formatoFecha($fecha): string
     {
         return \Carbon\Carbon::parse($fecha)->format('Y-m-d H:i');
+    }
+
+    public function ventasCombustibleTurnos(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array {
+        $turnosQuery = TurnoIslero::query()->where('estado', 'cerrado');
+
+        if ($fechaDesde) {
+            $turnosQuery->whereRaw('DATE(COALESCE(fecha_cierre, fecha_apertura)) >= ?', [$fechaDesde]);
+        }
+
+        if ($fechaHasta) {
+            $turnosQuery->whereRaw('DATE(COALESCE(fecha_cierre, fecha_apertura)) <= ?', [$fechaHasta]);
+        }
+
+        $turnoIds = $turnosQuery->pluck('id');
+        $totalFisico = round((float) $turnosQuery->sum('total_ventas_combustible_fisica'), 2);
+        $totalGalones = $turnoIds->isNotEmpty()
+            ? round((float) LecturaManguera::query()->whereIn('turno_islero_id', $turnoIds)->sum('galones_vendidos'), 3)
+            : 0.0;
+
+        return [
+            'valor' => $totalFisico,
+            'galones' => $totalGalones,
+            'turnos' => $turnoIds->count(),
+            'subtitulo' => number_format($totalGalones, 2, ',', '.') . ' gal · ' . $turnoIds->count() . ' turnos cerrados',
+        ];
+    }
+
+    public function ventasLubricantes(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array {
+        $query = Venta::query()
+            ->where('estado', 'confirmada')
+            ->where('tipo_origen', 'pos');
+
+        if ($fechaDesde) {
+            $query->whereDate('fecha_venta', '>=', $fechaDesde);
+        }
+
+        if ($fechaHasta) {
+            $query->whereDate('fecha_venta', '<=', $fechaHasta);
+        }
+
+        $total = round((float) $query->sum('total'), 2);
+        $cantidad = (int) $query->count();
+
+        return [
+            'valor' => $total,
+            'cantidad' => $cantidad,
+            'subtitulo' => $cantidad . ' ventas POS en el periodo',
+        ];
+    }
+
+    public function deudaComprasProveedores(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array {
+        $saldoCompras = (float) Compra::query()
+            ->where('estado', 'confirmada')
+            ->where('saldo_pendiente', '>', 0)
+            ->sum('saldo_pendiente');
+
+        $saldoIniciales = 0.0;
+        if (Schema::hasTable('saldos_iniciales_proveedor')) {
+            $saldoIniciales = (float) DB::table('saldos_iniciales_proveedor')
+                ->whereIn('estado', ['pendiente', 'parcial'])
+                ->where('saldo_pendiente', '>', 0)
+                ->sum('saldo_pendiente');
+        }
+
+        $comprasPeriodoQuery = Compra::query()
+            ->where('estado', 'confirmada')
+            ->where('saldo_pendiente', '>', 0);
+
+        if ($fechaDesde) {
+            $comprasPeriodoQuery->whereDate('fecha_compra', '>=', $fechaDesde);
+        }
+
+        if ($fechaHasta) {
+            $comprasPeriodoQuery->whereDate('fecha_compra', '<=', $fechaHasta);
+        }
+
+        $deudaPeriodo = round((float) $comprasPeriodoQuery->sum('saldo_pendiente'), 2);
+        $deudaTotal = round($saldoCompras + $saldoIniciales, 2);
+
+        return [
+            'valor' => $deudaTotal,
+            'deuda_periodo' => $deudaPeriodo,
+            'subtitulo' => 'Del periodo: $' . number_format($deudaPeriodo, 0, ',', '.'),
+        ];
+    }
+
+    public function prestamosClientes(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array {
+        if (!Schema::hasTable('prestamos_clientes')) {
+            return [
+                'valor' => 0,
+                'saldo_pendiente' => 0,
+                'subtitulo' => 'Sin préstamos registrados',
+            ];
+        }
+
+        $query = PrestamoCliente::query()->where('estado', '!=', 'anulado');
+
+        if ($fechaDesde) {
+            $query->whereDate('fecha_prestamo', '>=', $fechaDesde);
+        }
+
+        if ($fechaHasta) {
+            $query->whereDate('fecha_prestamo', '<=', $fechaHasta);
+        }
+
+        $totalPeriodo = round((float) $query->sum('valor_original'), 2);
+        $cantidad = (int) $query->count();
+
+        $saldoPendiente = round(
+            (float) PrestamoCliente::query()
+                ->whereIn('estado', ['pendiente', 'parcial'])
+                ->sum('saldo_pendiente'),
+            2
+        );
+
+        return [
+            'valor' => $totalPeriodo,
+            'cantidad' => $cantidad,
+            'saldo_pendiente' => $saldoPendiente,
+            'subtitulo' => $cantidad . ' préstamos · Pend: $' . number_format($saldoPendiente, 0, ',', '.'),
+        ];
+    }
+
+    public function sobrantesFaltantesEmpleados(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array {
+        if (!Schema::hasTable('movimientos_sobrantes_faltantes')) {
+            return [
+                'valor' => 0,
+                'neto_periodo' => 0,
+                'subtitulo' => 'Sin movimientos registrados',
+            ];
+        }
+
+        $saldoNetoTotal = round(
+            (float) MovimientoSobranteFaltante::query()->sum('efecto_saldo'),
+            2
+        );
+
+        $periodoQuery = MovimientoSobranteFaltante::query();
+        if ($fechaDesde) {
+            $periodoQuery->whereDate('fecha_movimiento', '>=', $fechaDesde);
+        }
+        if ($fechaHasta) {
+            $periodoQuery->whereDate('fecha_movimiento', '<=', $fechaHasta);
+        }
+
+        $netoPeriodo = round((float) $periodoQuery->sum('efecto_saldo'), 2);
+        $signo = $netoPeriodo < 0 ? '-$' : '$';
+
+        return [
+            'valor' => $saldoNetoTotal,
+            'neto_periodo' => $netoPeriodo,
+            'subtitulo' => 'Neto periodo: ' . $signo . number_format(abs($netoPeriodo), 0, ',', '.'),
+        ];
+    }
+
+    public function getUserWidgetPreferences(int $userId): Collection
+    {
+        if (!Schema::hasTable('dashboard_widget_users')) {
+            return collect();
+        }
+
+        return DashboardWidgetUser::query()
+            ->where('user_id', $userId)
+            ->orderBy('orden')
+            ->get()
+            ->keyBy('dashboard_widget_id');
+    }
+
+    public function saveUserWidgetPreferences(int $userId, array $items): void
+    {
+        DB::transaction(function () use ($userId, $items) {
+            foreach ($items as $item) {
+                DashboardWidgetUser::updateOrCreate(
+                    [
+                        'user_id' => $userId,
+                        'dashboard_widget_id' => (int) $item['dashboard_widget_id'],
+                    ],
+                    [
+                        'visible' => (bool) ($item['visible'] ?? true),
+                        'orden' => (int) ($item['orden'] ?? 0),
+                        'ancho' => in_array((int) ($item['ancho'] ?? 4), [4, 6, 12], true)
+                            ? (int) $item['ancho']
+                            : 4,
+                    ]
+                );
+            }
+        });
     }
 }

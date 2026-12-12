@@ -113,4 +113,33 @@ interface DashboardRepositoryInterface
         ?string $fechaHasta
     ): float;
 
+    public function ventasCombustibleTurnos(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array;
+
+    public function ventasLubricantes(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array;
+
+    public function deudaComprasProveedores(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array;
+
+    public function prestamosClientes(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array;
+
+    public function sobrantesFaltantesEmpleados(
+        ?string $fechaDesde,
+        ?string $fechaHasta
+    ): array;
+
+    public function getUserWidgetPreferences(int $userId): Collection;
+
+    public function saveUserWidgetPreferences(int $userId, array $items): void;
+
 }
