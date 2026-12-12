@@ -34,6 +34,7 @@ class MovimientoCarteraResource extends JsonResource
             ] : null,
             'fecha_movimiento' => $this->fecha_movimiento,
             'created_at' => $this->created_at,
+            'auditoria' => $this->auditoria ?? null,
         ];
     }
 }

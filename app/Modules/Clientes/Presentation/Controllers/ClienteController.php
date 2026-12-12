@@ -155,6 +155,7 @@ class ClienteController extends Controller
                 'cupo_disponible' => $data['cupo_disponible'],
                 'saldo_a_favor' => $data['saldo_a_favor'],
                 'anticipos' => $data['anticipos'],
+                'prestamos' => $data['prestamos'] ?? [],
                 'movimientos' => MovimientoCarteraResource::collection($data['movimientos']),
             ], 'Estado de cuenta del cliente.');
 

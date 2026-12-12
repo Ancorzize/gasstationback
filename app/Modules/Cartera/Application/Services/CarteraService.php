@@ -72,12 +72,10 @@ class CarteraService
                 ->keyBy('id')
             : collect();
 
-        $movimientos = $movimientos->map(function ($mov) use ($ventasMap, $abonosMap, $prestamosMap) {
-            $arr = $mov->toArray();
+        $movimientos->each(function ($mov) use ($ventasMap, $abonosMap, $prestamosMap) {
             $documento = null;
             $turnoId = null;
             $cajaNombre = null;
-            $placa = null;
 
             if (in_array($mov->origen_modulo, ['ventas', 'venta'], true) && $mov->origen_id) {
                 $v = $ventasMap->get($mov->origen_id);
@@ -103,15 +101,12 @@ class CarteraService
                 $documento = '#' . $mov->origen_id;
             }
 
-            $arr['auditoria'] = [
+            $mov->setAttribute('auditoria', [
                 'documento' => $documento,
                 'turno_islero_id' => $turnoId,
                 'caja_nombre' => $cajaNombre,
-                'placa' => $placa,
-            ];
-
-            return $arr;
-        })->values();
+            ]);
+        });
 
         $anticipos = AnticipoCliente::query()
             ->where('cliente_id', $cliente->id)
