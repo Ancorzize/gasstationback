@@ -584,11 +584,18 @@ class DashboardRepository implements DashboardRepositoryInterface
     {
         $query = Venta::query()
 
+            ->leftJoin(
+                'turnos_islero',
+                'turnos_islero.id',
+                '=',
+                'ventas.turno_islero_id'
+            )
+
             ->join(
                 'users',
                 'users.id',
                 '=',
-                'ventas.user_id'
+                DB::raw('COALESCE(turnos_islero.user_id, ventas.user_id)')
             )
 
             ->where(

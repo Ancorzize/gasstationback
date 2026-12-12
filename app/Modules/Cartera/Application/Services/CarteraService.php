@@ -44,6 +44,76 @@ class CarteraService
 
         $movimientos = $this->carteraRepository->getMovimientosByCliente($cliente->id);
 
+        // Enriquecer movimientos con metadatos de auditoría (documento, turno, caja, placa) sin N+1
+        $ventaIds = $movimientos->whereIn('origen_modulo', ['ventas', 'venta'])->pluck('origen_id')->filter()->unique()->values();
+        $abonoIds = $movimientos->whereIn('origen_modulo', ['abonos_cartera', 'abono'])->pluck('origen_id')->filter()->unique()->values();
+        $prestamoIds = $movimientos->where('origen_modulo', 'prestamos_clientes')->pluck('origen_id')->filter()->unique()->values();
+
+        $ventasMap = $ventaIds->isNotEmpty()
+            ? \App\Models\Venta::query()
+                ->whereIn('id', $ventaIds)
+                ->get(['id', 'prefijo', 'numero_factura', 'turno_islero_id', 'placa'])
+                ->keyBy('id')
+            : collect();
+
+        $abonosMap = $abonoIds->isNotEmpty()
+            ? AbonoCartera::query()
+                ->with('caja:id,nombre')
+                ->whereIn('id', $abonoIds)
+                ->get(['id', 'caja_id', 'turno_islero_id', 'estado'])
+                ->keyBy('id')
+            : collect();
+
+        $prestamosMap = $prestamoIds->isNotEmpty()
+            ? PrestamoCliente::query()
+                ->with('caja:id,nombre')
+                ->whereIn('id', $prestamoIds)
+                ->get(['id', 'numero', 'caja_id', 'turno_islero_id', 'estado'])
+                ->keyBy('id')
+            : collect();
+
+        $movimientos = $movimientos->map(function ($mov) use ($ventasMap, $abonosMap, $prestamosMap) {
+            $arr = $mov->toArray();
+            $documento = null;
+            $turnoId = null;
+            $cajaNombre = null;
+            $placa = null;
+
+            if (in_array($mov->origen_modulo, ['ventas', 'venta'], true) && $mov->origen_id) {
+                $v = $ventasMap->get($mov->origen_id);
+                if ($v) {
+                    $documento = trim(($v->prefijo ? $v->prefijo . '-' : '') . ($v->numero_factura ?: $v->id));
+                    $turnoId = $v->turno_islero_id;
+                    $placa = $v->placa;
+                }
+            } elseif (in_array($mov->origen_modulo, ['abonos_cartera', 'abono'], true) && $mov->origen_id) {
+                $a = $abonosMap->get($mov->origen_id);
+                $documento = 'ABO-#' . $mov->origen_id;
+                if ($a) {
+                    $turnoId = $a->turno_islero_id;
+                    $cajaNombre = $a->caja?->nombre;
+                }
+            } elseif ($mov->origen_modulo === 'prestamos_clientes' && $mov->origen_id) {
+                $p = $prestamosMap->get($mov->origen_id);
+                $documento = $p?->numero ?: ('PREST-#' . $mov->origen_id);
+                if ($p) {
+                    $turnoId = $p->turno_islero_id;
+                    $cajaNombre = $p->caja?->nombre;
+                }
+            } elseif ($mov->origen_id) {
+                $documento = '#' . $mov->origen_id;
+            }
+
+            $arr['auditoria'] = [
+                'documento' => $documento,
+                'turno_islero_id' => $turnoId,
+                'caja_nombre' => $cajaNombre,
+                'placa' => $placa,
+            ];
+
+            return $arr;
+        })->values();
+
         $anticipos = AnticipoCliente::query()
             ->where('cliente_id', $cliente->id)
             ->orderByDesc('id')

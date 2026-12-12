@@ -17,8 +17,9 @@ class InventarioRepository implements InventarioRepositoryInterface
             $search = $filters['search'];
 
             $query->whereHas('producto', function ($q) use ($search) {
-                $q->where('codigo', 'like', "%{$search}%")
-                    ->orWhere('nombre', 'like', "%{$search}%");
+                $q->where('codigo', 'ilike', "%{$search}%")
+                    ->orWhere('codigo_barras', 'ilike', "%{$search}%")
+                    ->orWhere('nombre', 'ilike', "%{$search}%");
             });
         }
 
@@ -90,8 +91,9 @@ class InventarioRepository implements InventarioRepositoryInterface
             $search = $filters['search'];
 
             $query->whereHas('producto', function ($q) use ($search) {
-                $q->where('codigo', 'like', "%{$search}%")
-                    ->orWhere('nombre', 'like', "%{$search}%");
+                $q->where('codigo', 'ilike', "%{$search}%")
+                    ->orWhere('codigo_barras', 'ilike', "%{$search}%")
+                    ->orWhere('nombre', 'ilike', "%{$search}%");
             });
         }
 

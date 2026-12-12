@@ -24,8 +24,9 @@ class MovimientoInventarioRepository implements MovimientoInventarioRepositoryIn
 
             $query->where(function ($q) use ($search) {
                 $q->whereHas('producto', function ($sub) use ($search) {
-                    $sub->where('codigo', 'like', "%{$search}%")
-                        ->orWhere('nombre', 'like', "%{$search}%");
+                    $sub->where('codigo', 'ilike', "%{$search}%")
+                        ->orWhere('codigo_barras', 'ilike', "%{$search}%")
+                        ->orWhere('nombre', 'ilike', "%{$search}%");
                 })
                 ->orWhereHas('bodegaOrigen', function ($sub) use ($search) {
                     $sub->where('nombre', 'like', "%{$search}%")

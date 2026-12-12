@@ -910,10 +910,10 @@ class VentaService
 
             if ($dto->cantidad_galones !== null && $dto->cantidad_galones > 0) {
                 $cantidadGalones = round((float) $dto->cantidad_galones, 3);
-                $montoDespachado = round($cantidadGalones * $precioGalon, 2);
+                $montoDespachado = round($cantidadGalones * $precioGalon, 0);
             } else {
                 $cantidadGalones = round($dto->monto / $precioGalon, 3);
-                $montoDespachado = (float) $dto->monto;
+                $montoDespachado = round((float) $dto->monto, 2);
             }
 
             if ($cantidadGalones <= 0) {
@@ -1964,9 +1964,11 @@ class VentaService
     ): array {
         $cant = round($cantidadGalones, 3);
         $precioGalon = round($precioGalonTurno, 2);
-        // Calcular el total exacto como galones (3 decimales) × precio vigente del galón
-        // para preservar intacto el precio unitario del galón en ventas y facturas DIAN.
-        $montoTotal = round($cant * $precioGalon, 2);
+        // Preservar el monto exacto despachado (ej. $50.000 redondos con 3.001 galones).
+        // Para DIAN/Matias API la consistencia cantidad * precio = base se garantiza al construir el XML.
+        $montoTotal = $montoDespachado > 0
+            ? round($montoDespachado, 2)
+            : round($cant * $precioGalon, 2);
 
         $tipoImpuesto = null;
         $porcentajeIva = null;
@@ -2627,11 +2629,17 @@ class VentaService
             $nombreProd = $detalle->producto?->nombre ?? 'Producto';
             $codigoProd = $detalle->producto?->codigo ?? 'PROD-' . $detalle->producto_id;
 
-            // Para ventas de combustible donde cantidad tiene 3 decimales y precio_unitario fue redondeado a 2 decimales,
-            // ajustar el precio unitario de presentación en la línea electrónica si no hay descuento para que cant * precio = base
+            // Para ventas de combustible donde el monto despachado es exacto (ej. $50.000) y la cantidad en BD
+            // tiene 3 decimales (3.001 gal), en el XML DIAN preservamos el precio oficial del galón y ajustamos
+            // invoiced_quantity a 6 decimales (3.001200 * 16660 ≈ 50000) para cumplir validación UBL 2.1.
             $precioParaLinea = $precio;
+            $cantidadParaLinea = $cant;
             if ($descuento == 0.0 && $cant > 0 && round($cant * $precio, 2) !== $baseImponible) {
-                $precioParaLinea = round($baseImponible / $cant, 2);
+                if ($venta->tipo_origen === 'combustible' && $precio > 0) {
+                    $cantidadParaLinea = round($baseImponible / $precio, 6);
+                } else {
+                    $precioParaLinea = round($baseImponible / $cant, 2);
+                }
             }
 
             $allowanceCharges = [];
@@ -2668,8 +2676,8 @@ class VentaService
                 'codigo' => (string) $codigoProd,
                 'description' => (string) $nombreProd,
                 'nombre' => (string) $nombreProd,
-                'invoiced_quantity' => $cant,
-                'cantidad' => $cant,
+                'invoiced_quantity' => $cantidadParaLinea,
+                'cantidad' => $cantidadParaLinea,
                 'price_amount' => $precioParaLinea,
                 'precio_unitario' => $precioParaLinea,
                 'line_extension_amount' => $baseImponible,

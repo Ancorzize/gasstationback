@@ -391,7 +391,7 @@ class TurnoIsleroService
                     $turno->lecturas()
                         ->with('manguera.producto.categoriaProducto')
                         ->get(),
-                    $dto->user_id
+                    (int) $turno->user_id
                 );
             }
 

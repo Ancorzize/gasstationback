@@ -16,7 +16,9 @@ class InventarioResource extends JsonResource
             'producto' => $this->producto ? [
                 'id' => $this->producto->id,
                 'codigo' => $this->producto->codigo,
+                'codigo_barras' => $this->producto->codigo_barras,
                 'nombre' => $this->producto->nombre,
+                'precio_venta' => (float) ($this->producto->precio_venta ?? 0),
                 'marca' => $this->producto->marca ? [
                     'id' => $this->producto->marca->id,
                     'nombre' => $this->producto->marca->nombre,
