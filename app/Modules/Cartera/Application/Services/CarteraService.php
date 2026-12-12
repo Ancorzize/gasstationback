@@ -52,7 +52,7 @@ class CarteraService
         $ventasMap = $ventaIds->isNotEmpty()
             ? \App\Models\Venta::query()
                 ->whereIn('id', $ventaIds)
-                ->get(['id', 'prefijo', 'numero_factura', 'turno_islero_id', 'placa'])
+                ->get(['id', 'prefijo', 'numero_factura', 'turno_islero_id'])
                 ->keyBy('id')
             : collect();
 
@@ -84,7 +84,6 @@ class CarteraService
                 if ($v) {
                     $documento = trim(($v->prefijo ? $v->prefijo . '-' : '') . ($v->numero_factura ?: $v->id));
                     $turnoId = $v->turno_islero_id;
-                    $placa = $v->placa;
                 }
             } elseif (in_array($mov->origen_modulo, ['abonos_cartera', 'abono'], true) && $mov->origen_id) {
                 $a = $abonosMap->get($mov->origen_id);
