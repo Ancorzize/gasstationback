@@ -188,4 +188,95 @@ class CarteraController extends Controller
             return ApiResponse::error('Error interno del servidor.', 500);
         }
     }
+
+    public function prestamos(Request $request)
+    {
+        try {
+            $user = $request->user();
+            if (
+                !$user->can('ver_cartera')
+                && !$user->can('ver_cartera_clientes')
+                && !$user->can('registrar_prestamos_cliente')
+                && !$user->can('registrar_prestamos_desde_caja')
+                && !$user->can('ver_turnos_islero')
+            ) {
+                return ApiResponse::error('Sin permisos.', 403);
+            }
+
+            $filters = [
+                'cliente_id' => $request->get('cliente_id'),
+                'turno_islero_id' => $request->get('turno_islero_id'),
+                'estado' => $request->get('estado'),
+                'search' => $request->get('search'),
+            ];
+
+            $prestamos = $this->carteraService->listarPrestamos($filters);
+
+            return ApiResponse::success(
+                $prestamos,
+                'Listado de préstamos a clientes.'
+            );
+        } catch (HttpException $e) {
+            return ApiResponse::error($e->getMessage(), $e->getStatusCode());
+        } catch (\Throwable $e) {
+            return ApiResponse::error('Error interno del servidor.', 500);
+        }
+    }
+
+    public function registrarPrestamo(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'cliente_id' => ['required', 'integer', 'exists:clientes,id'],
+                'valor' => ['required', 'numeric', 'gt:0'],
+                'observacion' => ['nullable', 'string', 'max:500'],
+                'desde_caja' => ['nullable', 'boolean'],
+                'caja_id' => ['nullable', 'integer', 'exists:cajas,id'],
+                'medio_pago' => ['nullable', 'string', 'in:efectivo,transferencia,qr,datafono,consignacion'],
+            ]);
+
+            $prestamo = $this->carteraService->registrarPrestamo(
+                $validated,
+                $request->user()
+            );
+
+            return ApiResponse::success(
+                $prestamo,
+                'Préstamo registrado correctamente.',
+                201
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Error de validación.', 422, $e->errors());
+        } catch (HttpException $e) {
+            return ApiResponse::error($e->getMessage(), $e->getStatusCode());
+        } catch (\Throwable $e) {
+            return ApiResponse::error('Error interno del servidor.', 500);
+        }
+    }
+
+    public function anularPrestamo(Request $request, int $id)
+    {
+        try {
+            $validated = $request->validate([
+                'motivo_anulacion' => ['required', 'string', 'min:3', 'max:500'],
+            ]);
+
+            $prestamo = $this->carteraService->anularPrestamo(
+                $id,
+                $validated['motivo_anulacion'],
+                $request->user()
+            );
+
+            return ApiResponse::success(
+                $prestamo,
+                'Préstamo anulado correctamente.'
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Error de validación.', 422, $e->errors());
+        } catch (HttpException $e) {
+            return ApiResponse::error($e->getMessage(), $e->getStatusCode());
+        } catch (\Throwable $e) {
+            return ApiResponse::error('Error interno del servidor.', 500);
+        }
+    }
 }

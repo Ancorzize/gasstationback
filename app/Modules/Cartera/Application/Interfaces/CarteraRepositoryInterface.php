@@ -14,6 +14,8 @@ use App\Models\Venta;
 use App\Modules\Cartera\Application\DTOs\CreateAbonoCarteraDetalleDTO;
 use App\Models\SaldoInicialCartera;
 use App\Models\AplicacionAbonoSaldoInicial;
+use App\Models\PrestamoCliente;
+use App\Models\AplicacionAbonoPrestamo;
 interface CarteraRepositoryInterface
 {
     public function findClienteById(int $id): ?Cliente;
@@ -52,4 +54,16 @@ interface CarteraRepositoryInterface
     public function updateSaldoInicial( SaldoInicialCartera $saldoInicial,  array $data): SaldoInicialCartera;
 
     public function createAplicacionSaldoInicial( array $data): AplicacionAbonoSaldoInicial;
+
+    public function createPrestamo(array $data): PrestamoCliente;
+
+    public function findPrestamoById(int $id): ?PrestamoCliente;
+
+    public function getPrestamos(array $filters = []): Collection;
+
+    public function getPrestamosPendientesCliente(int $clienteId): Collection;
+
+    public function updatePrestamo(PrestamoCliente $prestamo, array $data): PrestamoCliente;
+
+    public function createAplicacionPrestamo(array $data): AplicacionAbonoPrestamo;
 }

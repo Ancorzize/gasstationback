@@ -43,6 +43,7 @@ class TurnoIsleroResource extends JsonResource
             'total_ventas_combustible' => $this->total_ventas_combustible,
             'total_ventas_lubricantes' => $this->total_ventas_lubricantes,
             'total_creditos' => $this->total_creditos,
+            'total_prestamos' => $this->total_prestamos ?? 0,
             'total_abonos' => $this->total_abonos,
 
             'pagos_qr' => $this->pagos_qr,
@@ -116,6 +117,38 @@ class TurnoIsleroResource extends JsonResource
             'total_descargues' => $this->whenLoaded(
                 'descargues',
                 fn () => round((float) $this->descargues->sum('monto'), 2)
+            ),
+            'prestamos' => $this->whenLoaded(
+                'prestamos',
+                function () {
+                    return $this->prestamos->map(function ($prestamo) {
+                        return [
+                            'id' => $prestamo->id,
+                            'numero' => $prestamo->numero,
+                            'cliente_id' => $prestamo->cliente_id,
+                            'cliente' => $prestamo->cliente ? [
+                                'id' => $prestamo->cliente->id,
+                                'nombre' => $prestamo->cliente->nombre,
+                                'apellidos' => $prestamo->cliente->apellidos,
+                                'documento' => $prestamo->cliente->documento,
+                            ] : null,
+                            'user_id' => $prestamo->user_id,
+                            'usuario' => $prestamo->usuario ? [
+                                'id' => $prestamo->usuario->id,
+                                'name' => $prestamo->usuario->name,
+                                'email' => $prestamo->usuario->email,
+                            ] : null,
+                            'turno_islero_id' => $prestamo->turno_islero_id,
+                            'medio_pago' => $prestamo->medio_pago,
+                            'valor_original' => round((float) $prestamo->valor_original, 2),
+                            'saldo_pendiente' => round((float) $prestamo->saldo_pendiente, 2),
+                            'estado' => $prestamo->estado,
+                            'observacion' => $prestamo->observacion,
+                            'fecha_prestamo' => $prestamo->fecha_prestamo,
+                            'motivo_anulacion' => $prestamo->motivo_anulacion,
+                        ];
+                    })->values();
+                }
             ),
         ];
     }

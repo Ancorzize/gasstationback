@@ -71,6 +71,14 @@ class AbonoCartera extends Model
         );
     }
 
+    public function aplicacionesPrestamo(): HasMany
+    {
+        return $this->hasMany(
+            AplicacionAbonoPrestamo::class,
+            'abono_cartera_id'
+        );
+    }
+
     public function anticipo(): HasOne
     {
         return $this->hasOne(AnticipoCliente::class, 'abono_cartera_id');

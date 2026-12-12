@@ -450,6 +450,11 @@ class TurnoIsleroService
                 2
             );
 
+            $totalPrestamos = round(
+                (float) $this->turnoRepository->sumPrestamosByTurno($turno->id),
+                2
+            );
+
             $diferenciaCombustible = round(
                 $totalVentasCombustibleFisica
                 - $totalVentasCombustibleSistema,
@@ -513,6 +518,7 @@ class TurnoIsleroService
                 + $totalVentasLubricantes
                 - $totalCreditos
                 - $totalAnticipos
+                - $totalPrestamos
                 + $totalAbonos,
                 2
             );
@@ -614,6 +620,9 @@ class TurnoIsleroService
                     'total_creditos' =>
                         $totalCreditos,
 
+                    'total_prestamos' =>
+                        $totalPrestamos,
+
                     'total_abonos' =>
                         $totalAbonos,
 
@@ -668,6 +677,10 @@ class TurnoIsleroService
                 $turno,
                 $dto->user_id
             );
+
+            // Registrar automáticamente sobrante o faltante en cartera de empleados (tolerancia +/- $100)
+            app(\App\Modules\Cartera\Application\Services\SobrantesFaltantesService::class)
+                ->registrarDesdeCierreTurno($turno->fresh(), $dto->user_id);
 
             return $this->findById($turno->id);
         });
@@ -821,6 +834,11 @@ class TurnoIsleroService
         $totalAnticipos = $this->turnoRepository
             ->sumAnticiposAplicadosByTurno($turno->id);
 
+        $totalPrestamos = round(
+            (float) $this->turnoRepository->sumPrestamosByTurno($turno->id),
+            2
+        );
+
         $ventasLubricantesDetalle = $this->turnoRepository
             ->getVentasLubricantesDetalleByTurno($turno->id);
 
@@ -897,6 +915,21 @@ class TurnoIsleroService
 
         $destinosRecaudo = array_values($destinosRecaudo);
 
+        // Si el usuario del turno NO maneja combustible (ej. vendedor de lubricantes) y registró préstamos,
+        // el efectivo esperado de lubricantes se reduce por los préstamos entregados del recaudo físico.
+        $tieneCombustibleEnDestinos = collect($destinosRecaudo)->contains(fn ($d) => ($d['codigo'] ?? '') === 'COMB');
+        if (!$tieneCombustibleEnDestinos && $totalPrestamos > 0) {
+            foreach ($destinosRecaudo as &$destItem) {
+                if (($destItem['codigo'] ?? '') === 'LUBR') {
+                    $nuevoEf = max(0, round((float) $destItem['pagos']['efectivo'] - $totalPrestamos, 2));
+                    $diff = round((float) $destItem['pagos']['efectivo'] - $nuevoEf, 2);
+                    $destItem['pagos']['efectivo'] = $nuevoEf;
+                    $destItem['total'] = max(0, round((float) $destItem['total'] - $diff, 2));
+                }
+            }
+            unset($destItem);
+        }
+
         $totalReportadoSugerido = round(
             collect($destinosRecaudo)->sum('total') + (float) $totalAbonos,
             2
@@ -907,6 +940,7 @@ class TurnoIsleroService
             + (float) $totalVentasLubricantes
             - (float) $totalCreditos
             - (float) $totalAnticipos
+            - (float) $totalPrestamos
             + (float) $totalAbonos,
             2
         );
@@ -1031,6 +1065,7 @@ class TurnoIsleroService
             'totales_pago_sugeridos' => [
                 'creditos' => round((float) $totalCreditos, 2),
                 'anticipos_aplicados' => round((float) $totalAnticipos, 2),
+                'prestamos' => $totalPrestamos,
                 'total_reportado_sugerido' => $totalReportadoSugerido,
             ],
 
@@ -1054,6 +1089,8 @@ class TurnoIsleroService
                     (float) $totalCreditos,
                     2
                 ),
+
+                'prestamos' => $totalPrestamos,
 
                 'abonos' => round(
                     (float) $totalAbonos,
@@ -1249,6 +1286,20 @@ class TurnoIsleroService
 
             $esperado[$item->destino_recaudo_id][$item->metodo_pago] =
                 (float) $item->total;
+        }
+
+        // Si el turno NO tiene destino COMB (ej. vendedor solo lubricantes) y registró préstamos,
+        // el efectivo esperado de LUBR se descuenta por el monto prestado en efectivo.
+        $tieneComb = collect($esperado)->contains(fn ($d) => ($d['codigo'] ?? '') === 'COMB');
+        if (!$tieneComb) {
+            $totalPrestamosTurno = round((float) $this->turnoRepository->sumPrestamosByTurno($turno->id), 2);
+            if ($totalPrestamosTurno > 0) {
+                foreach ($esperado as $dId => $dInfo) {
+                    if (($dInfo['codigo'] ?? '') === 'LUBR') {
+                        $esperado[$dId]['efectivo'] = max(0, round((float) $dInfo['efectivo'] - $totalPrestamosTurno, 2));
+                    }
+                }
+            }
         }
 
         $enviados = [];
@@ -1577,6 +1628,11 @@ class TurnoIsleroService
             $this->turnoRepository
                 ->sumAnticiposAplicadosByTurno($turno->id);
 
+        $totalPrestamos = round(
+            (float) $this->turnoRepository->sumPrestamosByTurno($turno->id),
+            2
+        );
+
         /*
         * Combustible físico según las lecturas actualmente guardadas.
         */
@@ -1807,6 +1863,16 @@ class TurnoIsleroService
         /*
         * Devolver información actual para la revisión administrativa.
         */
+        foreach ($destinos as $destinoId => &$itemDestino) {
+            if (!$canCombustible && ($itemDestino['codigo'] ?? '') === 'LUBR' && $totalPrestamos > 0) {
+                $nuevoEf = max(0, round((float) $itemDestino['pagos']['efectivo'] - $totalPrestamos, 2));
+                $diff = round((float) $itemDestino['pagos']['efectivo'] - $nuevoEf, 2);
+                $itemDestino['pagos']['efectivo'] = $nuevoEf;
+                $itemDestino['total'] = max(0, round((float) $itemDestino['total'] - $diff, 2));
+            }
+        }
+        unset($itemDestino);
+
         $descarguesInfo = $this->formatearDescarguesTurno($turno->id);
 
         return [
@@ -1827,6 +1893,9 @@ class TurnoIsleroService
 
                 'total_creditos' =>
                     round((float) $totalCreditos, 2),
+
+                'total_prestamos' =>
+                    $totalPrestamos,
 
                 'total_abonos' =>
                     round((float) $totalAbonos, 2),
@@ -1881,7 +1950,8 @@ class TurnoIsleroService
             (float) $resumen['combustible']['total'] +
             (float) $resumen['lubricantes']['total'] +
             (float) $resumen['abonos']['total'] -
-            (float) $resumen['creditos']['total'],
+            (float) $resumen['creditos']['total'] -
+            (float) ($resumen['prestamos']['total'] ?? 0),
             2
         );
 
@@ -1928,7 +1998,7 @@ class TurnoIsleroService
             );
         }
 
-        $tiposPermitidos = ['combustible', 'lubricantes', 'creditos', 'abonos'];
+        $tiposPermitidos = ['combustible', 'lubricantes', 'creditos', 'abonos', 'prestamos'];
 
         if (!in_array($tipo, $tiposPermitidos, true)) {
             throw new HttpException(

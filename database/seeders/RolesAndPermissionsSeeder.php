@@ -190,6 +190,11 @@ class RolesAndPermissionsSeeder extends Seeder
             'retiro_manual_caja',
             'transferencia_caja',
             'crear_saldos_iniciales_cartera',
+            'registrar_prestamos_cliente',
+            'registrar_prestamos_desde_caja',
+            'anular_prestamos_cliente',
+            'ver_sobrantes_faltantes',
+            'gestionar_sobrantes_faltantes',
 
             // Nómina
             'ver_empleados',

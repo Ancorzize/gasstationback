@@ -13,6 +13,8 @@ use App\Modules\Cartera\Application\Interfaces\CarteraRepositoryInterface;
 use App\Modules\Cartera\Application\DTOs\CreateAbonoCarteraDetalleDTO;
 use App\Modules\Cartera\Application\DTOs\CreateSaldoInicialCarteraDTO;
 use App\Models\SaldoInicialCartera;
+use App\Models\PrestamoCliente;
+use App\Models\User;
 use App\Modules\TurnosIslero\Application\Interfaces\TurnoIsleroRepositoryInterface;
 
 class CarteraService
@@ -47,6 +49,10 @@ class CarteraService
             ->orderByDesc('id')
             ->get();
 
+        $prestamos = $this->carteraRepository->getPrestamos([
+            'cliente_id' => $cliente->id,
+        ]);
+
         return [
             'cliente' => $cliente,
             'cupo_credito' => (float) $cliente->cupo_credito,
@@ -54,6 +60,7 @@ class CarteraService
             'cupo_disponible' => (float) $cliente->cupo_credito - (float) $cliente->saldo_credito,
             'saldo_a_favor' => (float) ($cliente->saldo_a_favor ?? 0),
             'anticipos' => $anticipos,
+            'prestamos' => $prestamos,
             'movimientos' => $movimientos,
         ];
     }
@@ -189,6 +196,9 @@ class CarteraService
             $saldosInicialesPendientes = $this->carteraRepository
                 ->getSaldosInicialesPendientesCliente($cliente->id);
 
+            $prestamosPendientes = $this->carteraRepository
+                ->getPrestamosPendientesCliente($cliente->id);
+
             $deudas = collect();
 
             foreach ($ventasPendientes as $venta) {
@@ -208,6 +218,16 @@ class CarteraService
                     'fecha' => $saldoInicial->fecha_documento,
                     'documento' => $saldoInicial,
                     'saldo_pendiente' => (float) $saldoInicial->saldo_pendiente,
+                ]);
+            }
+
+            foreach ($prestamosPendientes as $prestamo) {
+                $deudas->push([
+                    'tipo' => 'prestamo',
+                    'id' => $prestamo->id,
+                    'fecha' => $prestamo->fecha_prestamo,
+                    'documento' => $prestamo,
+                    'saldo_pendiente' => (float) $prestamo->saldo_pendiente,
                 ]);
             }
 
@@ -286,6 +306,25 @@ class CarteraService
                         ]);
                 }
 
+                if ($deuda['tipo'] === 'prestamo') {
+                    $prestamo = $deuda['documento'];
+                    $estado = $nuevoSaldo <= 0 ? 'pagado' : 'parcial';
+
+                    $this->carteraRepository->updatePrestamo(
+                        $prestamo,
+                        [
+                            'saldo_pendiente' => $nuevoSaldo,
+                            'estado' => $estado,
+                        ]
+                    );
+
+                    $this->carteraRepository->createAplicacionPrestamo([
+                        'abono_cartera_id' => $abono->id,
+                        'prestamo_cliente_id' => $prestamo->id,
+                        'valor_aplicado' => $valorAplicado,
+                    ]);
+                }
+
                 $totalAplicadoADeuda += $valorAplicado;
                 $valorPendienteAbono = round($valorPendienteAbono - $valorAplicado, 2);
             }
@@ -298,7 +337,11 @@ class CarteraService
                 ->getSaldosInicialesPendientesCliente($cliente->id)
                 ->sum('saldo_pendiente');
 
-            $saldoNuevo = round($saldoVentas + $saldoIniciales, 2);
+            $saldoPrestamos = (float) $this->carteraRepository
+                ->getPrestamosPendientesCliente($cliente->id)
+                ->sum('saldo_pendiente');
+
+            $saldoNuevo = round($saldoVentas + $saldoIniciales + $saldoPrestamos, 2);
 
             $this->carteraRepository->updateCliente(
                 $cliente,
@@ -449,7 +492,7 @@ class CarteraService
     public function anularAbono(int $id, string $motivo, int $userId): AbonoCartera
     {
         return DB::transaction(function () use ($id, $motivo, $userId) {
-            $abono = AbonoCartera::with(['detalles.venta', 'aplicacionesSaldoInicial.saldoInicial', 'turnoIslero'])
+            $abono = AbonoCartera::with(['detalles.venta', 'aplicacionesSaldoInicial.saldoInicial', 'aplicacionesPrestamo.prestamo', 'turnoIslero'])
                 ->find($id);
 
             if (!$abono) {
@@ -514,6 +557,21 @@ class CarteraService
                 $aplicacion->delete();
             }
 
+            foreach ($abono->aplicacionesPrestamo as $aplicacion) {
+                $prestamo = $aplicacion->prestamo;
+                if ($prestamo) {
+                    $nuevoSaldo = round((float) $prestamo->saldo_pendiente + (float) $aplicacion->valor_aplicado, 2);
+                    $original = (float) $prestamo->valor_original;
+                    $estado = $nuevoSaldo >= $original ? 'pendiente' : ($nuevoSaldo > 0 ? 'parcial' : 'pagado');
+
+                    $this->carteraRepository->updatePrestamo($prestamo, [
+                        'saldo_pendiente' => $nuevoSaldo,
+                        'estado' => $estado,
+                    ]);
+                }
+                $aplicacion->delete();
+            }
+
             $cliente = $this->carteraRepository->findClienteById($abono->cliente_id);
             if ($cliente) {
                 $saldoAnterior = (float) $cliente->saldo_credito;
@@ -555,7 +613,7 @@ class CarteraService
     public function updateAbono(int $id, array $data, int $userId): AbonoCartera
     {
         return DB::transaction(function () use ($id, $data, $userId) {
-            $abono = AbonoCartera::with(['detalles.venta', 'aplicacionesSaldoInicial.saldoInicial', 'turnoIslero'])
+            $abono = AbonoCartera::with(['detalles.venta', 'aplicacionesSaldoInicial.saldoInicial', 'aplicacionesPrestamo.prestamo', 'turnoIslero'])
                 ->find($id);
 
             if (!$abono) {
@@ -680,6 +738,21 @@ class CarteraService
                 $aplicacion->delete();
             }
 
+            foreach ($abono->aplicacionesPrestamo as $aplicacion) {
+                $prestamo = $aplicacion->prestamo;
+                if ($prestamo) {
+                    $nuevoSaldo = round((float) $prestamo->saldo_pendiente + (float) $aplicacion->valor_aplicado, 2);
+                    $original = (float) $prestamo->valor_original;
+                    $estado = $nuevoSaldo >= $original ? 'pendiente' : ($nuevoSaldo > 0 ? 'parcial' : 'pagado');
+
+                    $this->carteraRepository->updatePrestamo($prestamo, [
+                        'saldo_pendiente' => $nuevoSaldo,
+                        'estado' => $estado,
+                    ]);
+                }
+                $aplicacion->delete();
+            }
+
             $nuevoValor = isset($data['valor']) ? (float) $data['valor'] : (float) $abono->valor;
             $nuevoMedioPago = $data['medio_pago'] ?? $abono->medio_pago;
             $nuevaObservacion = $data['observacion'] ?? $abono->observacion;
@@ -698,6 +771,7 @@ class CarteraService
 
             $ventasPendientes = $this->carteraRepository->getVentasPendientesCliente($cliente->id);
             $saldosInicialesPendientes = $this->carteraRepository->getSaldosInicialesPendientesCliente($cliente->id);
+            $prestamosPendientes = $this->carteraRepository->getPrestamosPendientesCliente($cliente->id);
 
             $deudas = collect();
             foreach ($ventasPendientes as $venta) {
@@ -716,6 +790,15 @@ class CarteraService
                     'fecha' => $saldoInicial->fecha_documento,
                     'documento' => $saldoInicial,
                     'saldo_pendiente' => (float) $saldoInicial->saldo_pendiente,
+                ]);
+            }
+            foreach ($prestamosPendientes as $prestamo) {
+                $deudas->push([
+                    'tipo' => 'prestamo',
+                    'id' => $prestamo->id,
+                    'fecha' => $prestamo->fecha_prestamo,
+                    'documento' => $prestamo,
+                    'saldo_pendiente' => (float) $prestamo->saldo_pendiente,
                 ]);
             }
 
@@ -764,12 +847,27 @@ class CarteraService
                     ]);
                 }
 
+                if ($deuda['tipo'] === 'prestamo') {
+                    $prestamo = $deuda['documento'];
+                    $estado = $nuevoSaldo <= 0 ? 'pagado' : 'parcial';
+                    $this->carteraRepository->updatePrestamo($prestamo, [
+                        'saldo_pendiente' => $nuevoSaldo,
+                        'estado' => $estado,
+                    ]);
+                    $this->carteraRepository->createAplicacionPrestamo([
+                        'abono_cartera_id' => $abono->id,
+                        'prestamo_cliente_id' => $prestamo->id,
+                        'valor_aplicado' => $valorAplicado,
+                    ]);
+                }
+
                 $valorPendienteAbono = round($valorPendienteAbono - $valorAplicado, 2);
             }
 
             $saldoVentas = (float) $this->carteraRepository->getVentasPendientesCliente($cliente->id)->sum('saldo_pendiente');
             $saldoIniciales = (float) $this->carteraRepository->getSaldosInicialesPendientesCliente($cliente->id)->sum('saldo_pendiente');
-            $saldoNuevoCliente = round($saldoVentas + $saldoIniciales, 2);
+            $saldoPrestamos = (float) $this->carteraRepository->getPrestamosPendientesCliente($cliente->id)->sum('saldo_pendiente');
+            $saldoNuevoCliente = round($saldoVentas + $saldoIniciales + $saldoPrestamos, 2);
 
             $saldoAnteriorCliente = (float) $cliente->saldo_credito;
             $this->carteraRepository->updateCliente($cliente, ['saldo_credito' => $saldoNuevoCliente]);
@@ -824,6 +922,7 @@ class CarteraService
 
             $ventasPendientes = $this->carteraRepository->getVentasPendientesCliente($cliente->id);
             $saldosInicialesPendientes = $this->carteraRepository->getSaldosInicialesPendientesCliente($cliente->id);
+            $prestamosPendientes = $this->carteraRepository->getPrestamosPendientesCliente($cliente->id);
 
             $deudas = collect();
             foreach ($ventasPendientes as $venta) {
@@ -842,6 +941,15 @@ class CarteraService
                     'fecha' => $saldoInicial->fecha_documento,
                     'documento' => $saldoInicial,
                     'saldo_pendiente' => (float) $saldoInicial->saldo_pendiente,
+                ]);
+            }
+            foreach ($prestamosPendientes as $prestamo) {
+                $deudas->push([
+                    'tipo' => 'prestamo',
+                    'id' => $prestamo->id,
+                    'fecha' => $prestamo->fecha_prestamo,
+                    'documento' => $prestamo,
+                    'saldo_pendiente' => (float) $prestamo->saldo_pendiente,
                 ]);
             }
 
@@ -901,13 +1009,28 @@ class CarteraService
                     ]);
                 }
 
+                if ($deuda['tipo'] === 'prestamo') {
+                    $prestamo = $deuda['documento'];
+                    $estado = $nuevoSaldo <= 0 ? 'pagado' : 'parcial';
+                    $this->carteraRepository->updatePrestamo($prestamo, [
+                        'saldo_pendiente' => $nuevoSaldo,
+                        'estado' => $estado,
+                    ]);
+                    $this->carteraRepository->createAplicacionPrestamo([
+                        'abono_cartera_id' => $abono->id,
+                        'prestamo_cliente_id' => $prestamo->id,
+                        'valor_aplicado' => $valorAplicado,
+                    ]);
+                }
+
                 $totalAplicadoADeuda += $valorAplicado;
                 $valorPendienteAbono = round($valorPendienteAbono - $valorAplicado, 2);
             }
 
             $saldoVentas = (float) $this->carteraRepository->getVentasPendientesCliente($cliente->id)->sum('saldo_pendiente');
             $saldoIniciales = (float) $this->carteraRepository->getSaldosInicialesPendientesCliente($cliente->id)->sum('saldo_pendiente');
-            $saldoNuevoCliente = round($saldoVentas + $saldoIniciales, 2);
+            $saldoPrestamos = (float) $this->carteraRepository->getPrestamosPendientesCliente($cliente->id)->sum('saldo_pendiente');
+            $saldoNuevoCliente = round($saldoVentas + $saldoIniciales + $saldoPrestamos, 2);
 
             $this->carteraRepository->updateCliente($cliente, [
                 'saldo_credito' => $saldoNuevoCliente,
@@ -1074,5 +1197,282 @@ class CarteraService
             || str_contains($message, 'key (numero)')
             || str_contains($message, "for key 'numero'")
             || str_contains($message, "'anticipos_cliente_numero_unique'");
+    }
+
+    public function listarPrestamos(array $filters = [])
+    {
+        return $this->carteraRepository->getPrestamos($filters);
+    }
+
+    public function registrarPrestamo(array $data, User $user): PrestamoCliente
+    {
+        return DB::transaction(function () use ($data, $user) {
+            $cliente = Cliente::query()
+                ->where('id', (int) $data['cliente_id'])
+                ->lockForUpdate()
+                ->first();
+
+            if (!$cliente) {
+                throw new HttpException(404, 'Cliente no encontrado.');
+            }
+
+            if (!(bool) $cliente->maneja_credito) {
+                throw new HttpException(
+                    422,
+                    'El cliente seleccionado no tiene crédito habilitado.'
+                );
+            }
+
+            $valor = round((float) ($data['valor'] ?? 0), 2);
+            if ($valor <= 0) {
+                throw new HttpException(422, 'El valor del préstamo debe ser mayor a cero.');
+            }
+
+            $desdeCaja = !empty($data['desde_caja']) || !empty($data['caja_id']);
+            $turnoId = null;
+            $cajaId = null;
+            $medioPago = 'efectivo';
+            $caja = null;
+
+            if ($desdeCaja) {
+                if (!$user->can('registrar_prestamos_desde_caja')) {
+                    throw new HttpException(
+                        403,
+                        'No tienes permiso para registrar préstamos directamente desde caja.'
+                    );
+                }
+
+                if (empty($data['caja_id'])) {
+                    throw new HttpException(422, 'Debe seleccionar una caja abierta.');
+                }
+
+                $caja = $this->carteraRepository->findCajaById((int) $data['caja_id']);
+                if (!$caja) {
+                    throw new HttpException(422, 'La caja seleccionada no existe.');
+                }
+
+                if ($caja->estado !== 'abierta') {
+                    throw new HttpException(422, 'La caja seleccionada no se encuentra abierta.');
+                }
+
+                $cajaId = $caja->id;
+                if ($caja->tipo_caja === 'efectivo') {
+                    $medioPago = 'efectivo';
+                } else {
+                    $medioSolicitado = (string) ($data['medio_pago'] ?? 'transferencia');
+                    $medioPago = in_array($medioSolicitado, ['transferencia', 'qr', 'datafono', 'consignacion'], true)
+                        ? $medioSolicitado
+                        : 'transferencia';
+                }
+            } else {
+                if (!$user->can('registrar_prestamos_cliente')) {
+                    throw new HttpException(
+                        403,
+                        'No tienes permiso para registrar préstamos a clientes.'
+                    );
+                }
+
+                $turnoAbierto = $this->carteraRepository->getTurnoAbiertoByUser($user->id);
+                if (!$turnoAbierto) {
+                    throw new HttpException(
+                        422,
+                        'Debes tener un turno abierto para registrar un préstamo desde el recaudo del turno.'
+                    );
+                }
+
+                $turnoId = $turnoAbierto->id;
+                $medioPago = 'efectivo';
+            }
+
+            $numero = $this->generarNumeroPrestamo();
+            $observacion = isset($data['observacion']) && trim((string) $data['observacion']) !== ''
+                ? trim((string) $data['observacion'])
+                : null;
+
+            $prestamo = $this->carteraRepository->createPrestamo([
+                'numero' => $numero,
+                'cliente_id' => $cliente->id,
+                'user_id' => $user->id,
+                'turno_islero_id' => $turnoId,
+                'caja_id' => $cajaId,
+                'medio_pago' => $medioPago,
+                'valor_original' => $valor,
+                'saldo_pendiente' => $valor,
+                'estado' => 'pendiente',
+                'observacion' => $observacion,
+                'fecha_prestamo' => now(),
+            ]);
+
+            $saldoAnterior = (float) $cliente->saldo_credito;
+            $saldoNuevo = round($saldoAnterior + $valor, 2);
+
+            $this->carteraRepository->updateCliente($cliente, [
+                'saldo_credito' => $saldoNuevo,
+            ]);
+
+            $nombreCliente = trim($cliente->nombre . ' ' . ($cliente->apellidos ?? ''));
+
+            $this->carteraRepository->createMovimientoCartera([
+                'cliente_id' => $cliente->id,
+                'tipo_movimiento' => 'prestamo',
+                'origen_modulo' => 'prestamos_clientes',
+                'origen_id' => $prestamo->id,
+                'valor' => $valor,
+                'saldo_anterior' => $saldoAnterior,
+                'saldo_nuevo' => $saldoNuevo,
+                'medio_pago' => $medioPago,
+                'descripcion' => $observacion
+                    ? "Préstamo #{$numero}: {$observacion}"
+                    : "Préstamo en dinero #{$numero}",
+                'user_id' => $user->id,
+                'fecha_movimiento' => now(),
+            ]);
+
+            if ($desdeCaja && $caja) {
+                $this->carteraRepository->createMovimientoCaja([
+                    'caja_id' => $caja->id,
+                    'tipo_movimiento' => 'egreso',
+                    'categoria_movimiento' => 'prestamo_cliente',
+                    'origen_modulo' => 'cartera',
+                    'origen_id' => $prestamo->id,
+                    'medio_pago' => $medioPago,
+                    'monto' => $valor,
+                    'descripcion' => "Préstamo #{$numero} a {$nombreCliente}" . ($observacion ? " ({$observacion})" : ''),
+                    'user_id' => $user->id,
+                    'fecha_movimiento' => now(),
+                ]);
+            }
+
+            if ($turnoId) {
+                $totalesTurno = $this->turnoRepository->recalcularTotalesTurno($turnoId);
+                \App\Models\TurnoIslero::where('id', $turnoId)->update($totalesTurno);
+            }
+
+            return $this->carteraRepository->findPrestamoById($prestamo->id);
+        });
+    }
+
+    public function anularPrestamo(int $id, string $motivo, User $user): PrestamoCliente
+    {
+        return DB::transaction(function () use ($id, $motivo, $user) {
+            if (!$user->can('anular_prestamos_cliente')) {
+                throw new HttpException(403, 'No tienes permiso para anular préstamos.');
+            }
+
+            $prestamo = PrestamoCliente::query()
+                ->with(['cliente', 'turnoIslero', 'caja', 'aplicaciones'])
+                ->lockForUpdate()
+                ->find($id);
+
+            if (!$prestamo) {
+                throw new HttpException(404, 'Préstamo no encontrado.');
+            }
+
+            if ($prestamo->estado === 'anulado') {
+                throw new HttpException(422, 'El préstamo ya se encuentra anulado.');
+            }
+
+            if ($prestamo->aplicaciones->isNotEmpty() || round((float) $prestamo->saldo_pendiente, 2) !== round((float) $prestamo->valor_original, 2)) {
+                throw new HttpException(
+                    422,
+                    'No se puede anular un préstamo que ya tiene abonos aplicados.'
+                );
+            }
+
+            if ($prestamo->turno_islero_id) {
+                $turno = $prestamo->turnoIslero;
+                if ($turno && $turno->estado === 'cerrado') {
+                    throw new HttpException(
+                        422,
+                        'No se puede anular el préstamo porque el turno donde fue registrado ya se encuentra cerrado definitivamente.'
+                    );
+                }
+            }
+
+            $motivoLimpio = trim($motivo);
+            if ($motivoLimpio === '') {
+                throw new HttpException(422, 'Debe indicar el motivo de la anulación.');
+            }
+
+            $cliente = Cliente::query()
+                ->where('id', $prestamo->cliente_id)
+                ->lockForUpdate()
+                ->first();
+
+            $valorOriginal = round((float) $prestamo->valor_original, 2);
+
+            $prestamo->update([
+                'estado' => 'anulado',
+                'saldo_pendiente' => 0,
+                'fecha_anulacion' => now(),
+                'user_anulacion_id' => $user->id,
+                'motivo_anulacion' => $motivoLimpio,
+            ]);
+
+            if ($cliente) {
+                $saldoAnterior = (float) $cliente->saldo_credito;
+                $saldoVentas = (float) $this->carteraRepository->getVentasPendientesCliente($cliente->id)->sum('saldo_pendiente');
+                $saldoIniciales = (float) $this->carteraRepository->getSaldosInicialesPendientesCliente($cliente->id)->sum('saldo_pendiente');
+                $saldoPrestamos = (float) $this->carteraRepository->getPrestamosPendientesCliente($cliente->id)->sum('saldo_pendiente');
+                $saldoNuevo = round($saldoVentas + $saldoIniciales + $saldoPrestamos, 2);
+
+                $this->carteraRepository->updateCliente($cliente, [
+                    'saldo_credito' => $saldoNuevo,
+                ]);
+
+                $this->carteraRepository->createMovimientoCartera([
+                    'cliente_id' => $cliente->id,
+                    'tipo_movimiento' => 'anulacion_prestamo',
+                    'origen_modulo' => 'prestamos_clientes',
+                    'origen_id' => $prestamo->id,
+                    'valor' => $valorOriginal,
+                    'saldo_anterior' => $saldoAnterior,
+                    'saldo_nuevo' => $saldoNuevo,
+                    'medio_pago' => $prestamo->medio_pago,
+                    'descripcion' => "Anulación de préstamo #{$prestamo->numero}: {$motivoLimpio}",
+                    'user_id' => $user->id,
+                    'fecha_movimiento' => now(),
+                ]);
+            }
+
+            // Si el préstamo salió directamente de una caja (sin turno), revertimos el egreso en caja
+            if ($prestamo->caja_id && !$prestamo->turno_islero_id) {
+                $caja = $this->carteraRepository->findCajaById((int) $prestamo->caja_id);
+                if ($caja && $caja->estado === 'abierta') {
+                    $this->carteraRepository->createMovimientoCaja([
+                        'caja_id' => $caja->id,
+                        'tipo_movimiento' => 'ingreso',
+                        'categoria_movimiento' => 'anulacion_prestamo_cliente',
+                        'origen_modulo' => 'cartera',
+                        'origen_id' => $prestamo->id,
+                        'medio_pago' => $prestamo->medio_pago,
+                        'monto' => $valorOriginal,
+                        'descripcion' => "Reversión por anulación de préstamo #{$prestamo->numero}: {$motivoLimpio}",
+                        'user_id' => $user->id,
+                        'fecha_movimiento' => now(),
+                    ]);
+                }
+            }
+
+            if ($prestamo->turno_islero_id) {
+                $totalesTurno = $this->turnoRepository->recalcularTotalesTurno($prestamo->turno_islero_id);
+                \App\Models\TurnoIslero::where('id', $prestamo->turno_islero_id)->update($totalesTurno);
+            }
+
+            return $this->carteraRepository->findPrestamoById($prestamo->id);
+        });
+    }
+
+    protected function generarNumeroPrestamo(): string
+    {
+        $ultimoId = (int) (PrestamoCliente::query()->lockForUpdate()->max('id') ?? 0);
+        $siguiente = $ultimoId + 1;
+
+        do {
+            $numero = 'PREST-' . str_pad((string) $siguiente, 6, '0', STR_PAD_LEFT);
+            $siguiente++;
+        } while (PrestamoCliente::query()->where('numero', $numero)->exists());
+
+        return $numero;
     }
 }

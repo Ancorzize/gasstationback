@@ -16,6 +16,8 @@ use App\Models\AbonoCarteraDetalle;
 use App\Modules\Cartera\Application\DTOs\CreateAbonoCarteraDetalleDTO;
 use App\Models\SaldoInicialCartera;
 use App\Models\AplicacionAbonoSaldoInicial;
+use App\Models\PrestamoCliente;
+use App\Models\AplicacionAbonoPrestamo;
 class CarteraRepository implements CarteraRepositoryInterface
 {
     public function findClienteById(int $id): ?Cliente
@@ -243,5 +245,100 @@ class CarteraRepository implements CarteraRepositoryInterface
             ->load([
                 'saldoInicial',
             ]);
+    }
+
+    public function createPrestamo(array $data): PrestamoCliente
+    {
+        return PrestamoCliente::create($data)
+            ->load([
+                'cliente',
+                'usuario',
+                'caja.destinoRecaudo',
+                'turnoIslero.estacion',
+                'usuarioAnulacion',
+            ]);
+    }
+
+    public function findPrestamoById(int $id): ?PrestamoCliente
+    {
+        return PrestamoCliente::query()
+            ->with([
+                'cliente',
+                'usuario',
+                'caja.destinoRecaudo',
+                'turnoIslero.estacion',
+                'usuarioAnulacion',
+                'aplicaciones',
+            ])
+            ->find($id);
+    }
+
+    public function getPrestamos(array $filters = []): Collection
+    {
+        $query = PrestamoCliente::query()
+            ->with([
+                'cliente',
+                'usuario',
+                'caja.destinoRecaudo',
+                'turnoIslero.estacion',
+                'usuarioAnulacion',
+            ]);
+
+        if (!empty($filters['cliente_id'])) {
+            $query->where('cliente_id', (int) $filters['cliente_id']);
+        }
+
+        if (!empty($filters['turno_islero_id'])) {
+            $query->where('turno_islero_id', (int) $filters['turno_islero_id']);
+        }
+
+        if (!empty($filters['estado'])) {
+            $query->where('estado', $filters['estado']);
+        }
+
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(function ($q) use ($search) {
+                $q->where('numero', 'like', "%{$search}%")
+                    ->orWhere('observacion', 'like', "%{$search}%")
+                    ->orWhereHas('cliente', function ($sub) use ($search) {
+                        $sub->where('nombre', 'like', "%{$search}%")
+                            ->orWhere('apellidos', 'like', "%{$search}%")
+                            ->orWhere('documento', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        return $query->orderByDesc('id')->get();
+    }
+
+    public function getPrestamosPendientesCliente(int $clienteId): Collection
+    {
+        return PrestamoCliente::query()
+            ->where('cliente_id', $clienteId)
+            ->whereIn('estado', ['pendiente', 'parcial'])
+            ->where('saldo_pendiente', '>', 0)
+            ->orderBy('fecha_prestamo')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+    }
+
+    public function updatePrestamo(PrestamoCliente $prestamo, array $data): PrestamoCliente
+    {
+        $prestamo->update($data);
+
+        return $prestamo->fresh()->load([
+            'cliente',
+            'usuario',
+            'caja.destinoRecaudo',
+            'turnoIslero.estacion',
+            'usuarioAnulacion',
+        ]);
+    }
+
+    public function createAplicacionPrestamo(array $data): AplicacionAbonoPrestamo
+    {
+        return AplicacionAbonoPrestamo::create($data)->load(['prestamo']);
     }
 }

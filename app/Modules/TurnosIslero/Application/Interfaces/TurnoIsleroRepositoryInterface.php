@@ -36,6 +36,8 @@ interface TurnoIsleroRepositoryInterface
 
     public function sumVentasCreditoByTurno(int $turnoId): float;
 
+    public function sumPrestamosByTurno(int $turnoId): float;
+
     public function sumAbonosByTurno(int $turnoId): float;
 
     public function getPrecioVigenteProducto(int $productoId): ?float;

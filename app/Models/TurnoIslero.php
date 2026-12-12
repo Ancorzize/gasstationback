@@ -23,6 +23,7 @@ class TurnoIslero extends Model
         'diferencia_combustible',
         'total_ventas_lubricantes',
         'total_creditos',
+        'total_prestamos',
         'total_abonos',
         'pagos_qr',
         'pagos_datafono',
@@ -48,6 +49,7 @@ class TurnoIslero extends Model
         'diferencia_combustible' => 'decimal:2',
         'total_ventas_lubricantes' => 'decimal:2',
         'total_creditos' => 'decimal:2',
+        'total_prestamos' => 'decimal:2',
         'total_abonos' => 'decimal:2',
         'pagos_qr' => 'decimal:2',
         'pagos_datafono' => 'decimal:2',
@@ -100,5 +102,13 @@ class TurnoIslero extends Model
             TurnoIsleroDescargue::class,
             'turno_islero_id'
         )->orderBy('fecha_descargue')->orderBy('id');
+    }
+
+    public function prestamos(): HasMany
+    {
+        return $this->hasMany(
+            PrestamoCliente::class,
+            'turno_islero_id'
+        )->orderByDesc('id');
     }
 }

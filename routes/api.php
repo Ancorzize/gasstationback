@@ -30,6 +30,7 @@ use App\Modules\CategoriasGasto\Presentation\Controllers\CategoriaGastoControlle
 use App\Modules\Gastos\Presentation\Controllers\GastoController;
 use App\Modules\PagosCompra\Presentation\Controllers\PagoCompraController;
 use App\Modules\Cartera\Presentation\Controllers\CarteraController;
+use App\Modules\Cartera\Presentation\Controllers\SobrantesFaltantesController;
 use App\Modules\Ventas\Presentation\Controllers\VentaController;
 use App\Modules\Estaciones\Presentation\Controllers\EstacionController;
 use App\Modules\Bombas\Presentation\Controllers\BombaController;
@@ -297,6 +298,16 @@ Route::middleware(['auth:sanctum'])->prefix('cartera')->group(function () {
     Route::post('/abonos/{id}/anular', [CarteraController::class, 'anularAbono']);
     Route::put('/abonos/{id}', [CarteraController::class, 'updateAbono']);
     Route::post('/saldos-iniciales',[CarteraController::class, 'registrarSaldoInicial']);
+    Route::get('/prestamos', [CarteraController::class, 'prestamos']);
+    Route::post('/prestamos', [CarteraController::class, 'registrarPrestamo']);
+    Route::post('/prestamos/{id}/anular', [CarteraController::class, 'anularPrestamo']);
+
+    // Cartera de Empleados (Sobrantes y Faltantes - independiente de cartera clientes)
+    Route::prefix('empleados')->group(function () {
+        Route::get('/resumen', [SobrantesFaltantesController::class, 'resumen']);
+        Route::get('/{userId}/historico', [SobrantesFaltantesController::class, 'historico']);
+        Route::post('/movimientos', [SobrantesFaltantesController::class, 'storeMovimiento']);
+    });
 });
 
 Route::middleware(['auth:sanctum'])->prefix('ventas')->group(function () {

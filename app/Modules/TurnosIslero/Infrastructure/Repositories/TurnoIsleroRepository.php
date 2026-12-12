@@ -17,6 +17,7 @@ use App\Models\DetalleVenta;
 use App\Models\Caja;
 use App\Models\MovimientoCaja;
 use App\Models\AplicacionAnticipoCliente;
+use App\Models\PrestamoCliente;
 class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
 {
     public function getAll(array $filters = []): Collection
@@ -28,6 +29,8 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
                 'lecturas.manguera.producto',
                 'recaudos.destinoRecaudo',
                 'descargues.usuario',
+                'prestamos.cliente',
+                'prestamos.usuario',
             ]);
 
         if (!empty($filters['search'])) {
@@ -91,13 +94,15 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             'lecturas.manguera.producto.unidadMedida',
             'recaudos.destinoRecaudo',
             'descargues.usuario',
+            'prestamos.cliente',
+            'prestamos.usuario',
         ])->find($id);
     }
 
     public function getTurnoAbiertoByUser(int $userId): ?TurnoIslero
     {
         return TurnoIslero::query()
-            ->with(['estacion', 'usuario', 'lecturas.manguera.producto', 'descargues.usuario'])
+            ->with(['estacion', 'usuario', 'lecturas.manguera.producto', 'descargues.usuario', 'prestamos.cliente', 'prestamos.usuario'])
             ->where('user_id', $userId)
             ->where('estado', 'abierto')
             ->first();
@@ -278,6 +283,14 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             ->where('turno_islero_id', $turnoId)
             ->where('estado', 'confirmada')
             ->sum('saldo_pendiente');
+    }
+
+    public function sumPrestamosByTurno(int $turnoId): float
+    {
+        return (float) PrestamoCliente::query()
+            ->where('turno_islero_id', $turnoId)
+            ->where('estado', '!=', 'anulado')
+            ->sum('valor_original');
     }
 
     public function sumPagosVentasByTurnoAndMetodo(int $turnoId, string $metodoPago): float
@@ -617,6 +630,8 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
 
         $totalCreditos = $this->sumVentasCreditoByTurno($turnoId);
 
+        $totalPrestamos = $this->sumPrestamosByTurno($turnoId);
+
         $totalAbonos = $this->sumAbonosByTurno($turnoId);
 
         $totalAnticipos = $this->sumAnticiposAplicadosByTurno($turnoId);
@@ -625,7 +640,8 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             $totalVentasCombustible
             + $totalVentasLubricantes
             - $totalCreditos
-            - $totalAnticipos,
+            - $totalAnticipos
+            - $totalPrestamos,
             2
         );
 
@@ -639,6 +655,7 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             'total_ventas_combustible_sistema' => round($totalVentasCombustible, 2),
             'total_ventas_lubricantes' => round($totalVentasLubricantes, 2),
             'total_creditos' => round($totalCreditos, 2),
+            'total_prestamos' => round($totalPrestamos, 2),
             'total_abonos' => round($totalAbonos, 2),
             'total_anticipos' => round($totalAnticipos, 2),
             'anticipos_aplicados' => round($totalAnticipos, 2),
@@ -697,6 +714,10 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             ->where('turno_islero_id', $turnoId)
             ->whereIn('estado', ['registrado', 'pendiente', 'aplicado']);
 
+        $prestamosQuery = PrestamoCliente::query()
+            ->where('turno_islero_id', $turnoId)
+            ->where('estado', '!=', 'anulado');
+
         return [
             'combustible' => [
                 'cantidad' => $combustibleQuery->count(),
@@ -713,6 +734,10 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             'abonos' => [
                 'cantidad' => $abonosQuery->count(),
                 'total' => round((float) $abonosQuery->sum('valor'), 2),
+            ],
+            'prestamos' => [
+                'cantidad' => $prestamosQuery->count(),
+                'total' => round((float) $prestamosQuery->sum('valor_original'), 2),
             ],
         ];
     }
@@ -771,6 +796,18 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
                     'caja',
                     'turnoIslero.estacion',
                     'detalles.venta',
+                ])
+                ->where('turno_islero_id', $turnoId)
+                ->orderByDesc('id')
+                ->get(),
+
+            'prestamos' => PrestamoCliente::query()
+                ->with([
+                    'cliente',
+                    'usuario',
+                    'caja',
+                    'usuarioAnulacion',
+                    'turnoIslero.estacion',
                 ])
                 ->where('turno_islero_id', $turnoId)
                 ->orderByDesc('id')
