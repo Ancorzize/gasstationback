@@ -26,7 +26,7 @@ class UserController extends Controller
                 return ApiResponse::error('Sin permisos.', 403);
             }
 
-            $users = $this->userService->paginate((int) $request->get('per_page', 1000));
+            $users = $this->userService->paginate(min(max((int) $request->input('per_page', 100), 1), 200));
 
             return ApiResponse::success([
                 'items' => UserResource::collection($users->items()),

@@ -50,13 +50,20 @@ class MovimientoInventarioController extends Controller
                 'tipo_movimiento' => $tiposMovimiento,
             ];
 
+            $perPage = min(max((int) $request->input('per_page', 50), 1), 200);
             $movimientos = $this->movimientoInventarioService
-                ->getAll($filters);
+                ->paginate($filters, $perPage);
 
             return ApiResponse::success([
                 'items' => MovimientoInventarioResource::collection(
-                    $movimientos
+                    $movimientos->items()
                 ),
+                'pagination' => [
+                    'current_page' => $movimientos->currentPage(),
+                    'last_page' => $movimientos->lastPage(),
+                    'per_page' => $movimientos->perPage(),
+                    'total' => $movimientos->total(),
+                ],
             ], 'Listado de movimientos de inventario.');
 
         } catch (\Throwable $e) {

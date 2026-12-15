@@ -10,6 +10,8 @@ interface MovimientoInventarioRepositoryInterface
 {
     public function getAll(array $filters = []): Collection;
 
+    public function paginate(array $filters = [], int $perPage = 50): LengthAwarePaginator;
+
     public function findInventario(int $productoId, int $bodegaId): ?Inventario;
 
     public function createInventario(array $data): Inventario;

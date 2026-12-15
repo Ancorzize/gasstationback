@@ -83,6 +83,59 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             ->get();
     }
 
+    public function paginate(array $filters = [], int $perPage = 50): LengthAwarePaginator
+    {
+        $query = TurnoIslero::query()
+            ->with([
+                'estacion:id,nombre,codigo',
+                'usuario:id,name,email',
+            ]);
+
+        if (!empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+
+            $query->where(function ($q) use ($search) {
+                $q->where('estado', 'ilike', "%{$search}%")
+                    ->orWhereHas('usuario', function ($sub) use ($search) {
+                        $sub->where('name', 'ilike', "%{$search}%")
+                            ->orWhere('email', 'ilike', "%{$search}%");
+                    })
+                    ->orWhereHas('estacion', function ($sub) use ($search) {
+                        $sub->where('nombre', 'ilike', "%{$search}%")
+                            ->orWhere('codigo', 'ilike', "%{$search}%");
+                    });
+
+                if (ctype_digit($search)) {
+                    $q->orWhere('id', (int) $search);
+                }
+            });
+        }
+
+        if (isset($filters['estacion_id']) && $filters['estacion_id'] !== '') {
+            $query->where('estacion_id', $filters['estacion_id']);
+        }
+
+        if (isset($filters['user_id']) && $filters['user_id'] !== '') {
+            $query->where('user_id', $filters['user_id']);
+        }
+
+        if (!empty($filters['estado'])) {
+            $query->where('estado', $filters['estado']);
+        }
+
+        if (!empty($filters['fecha_desde'])) {
+            $query->where('fecha_apertura', '>=', $filters['fecha_desde'] . ' 00:00:00');
+        }
+
+        if (!empty($filters['fecha_hasta'])) {
+            $query->where('fecha_apertura', '<=', $filters['fecha_hasta'] . ' 23:59:59');
+        }
+
+        return $query
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
     public function findById(int $id): ?TurnoIslero
     {
         return TurnoIslero::with([

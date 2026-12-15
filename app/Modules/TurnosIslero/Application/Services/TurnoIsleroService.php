@@ -30,6 +30,11 @@ class TurnoIsleroService
         return $this->turnoRepository->getAll($filters);
     }
 
+    public function paginate(array $filters = [], int $perPage = 50)
+    {
+        return $this->turnoRepository->paginate($filters, $perPage);
+    }
+
     public function findById(int $id): TurnoIslero
     {
         $turno = $this->turnoRepository->findById($id);

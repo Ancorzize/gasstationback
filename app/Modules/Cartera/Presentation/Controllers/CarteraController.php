@@ -53,9 +53,10 @@ class CarteraController extends Controller
                 'search' => $request->get('search'),
             ];
 
+            $perPage = min(max((int) $request->input('per_page', 50), 1), 200);
             $movimientos = $this->carteraService->paginateMovimientos(
                 $filters,
-                (int) $request->get('per_page', 5000)
+                $perPage
             );
 
             return ApiResponse::success([

@@ -33,7 +33,7 @@ class CategoriaProductoController extends Controller
 
             $categorias = $this->categoriaProductoService->paginate(
                 $filters,
-                (int) $request->get('per_page', 1000)
+                min(max((int) $request->input('per_page', 100), 1), 200)
             );
 
             return ApiResponse::success([

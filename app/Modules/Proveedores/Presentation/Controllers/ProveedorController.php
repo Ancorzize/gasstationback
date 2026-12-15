@@ -26,14 +26,45 @@ class ProveedorController extends Controller
                 return ApiResponse::error('Sin permisos.', 403);
             }
 
+            if ($request->boolean('all')) {
+                $query = \App\Models\Proveedor::query()
+                    ->select(['id', 'nombre', 'documento', 'telefono', 'email', 'is_active'])
+                    ->orderBy('nombre');
+
+                if ($request->filled('is_active')) {
+                    $query->where('is_active', $request->boolean('is_active'));
+                }
+
+                if ($request->filled('search')) {
+                    $search = trim((string) $request->get('search'));
+                    $query->where(function ($q) use ($search) {
+                        $q->where('nombre', 'ilike', "%{$search}%")
+                            ->orWhere('documento', 'ilike', "%{$search}%");
+                    });
+                }
+
+                $items = $query->get();
+
+                return ApiResponse::success([
+                    'items' => $items,
+                    'pagination' => [
+                        'current_page' => 1,
+                        'last_page' => 1,
+                        'per_page' => $items->count(),
+                        'total' => $items->count(),
+                    ],
+                ], 'Listado ligero de proveedores.');
+            }
+
             $filters = [
                 'search' => $request->get('search'),
                 'is_active' => $request->get('is_active'),
             ];
 
+            $perPage = min(max((int) $request->input('per_page', 50), 1), 200);
             $proveedores = $this->service->paginate(
                 $filters,
-                (int) $request->get('per_page', 1000)
+                $perPage
             );
 
             return ApiResponse::success([

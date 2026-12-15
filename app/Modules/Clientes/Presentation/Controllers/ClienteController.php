@@ -29,14 +29,50 @@ class ClienteController extends Controller
                 return ApiResponse::error('Sin permisos.', 403);
             }
 
+            if ($request->boolean('all')) {
+                $query = \App\Models\Cliente::query()
+                    ->select(['id', 'nombre', 'apellidos', 'documento', 'maneja_credito', 'cupo_credito', 'saldo_credito', 'saldo_a_favor', 'is_active'])
+                    ->orderBy('nombre');
+
+                if ($request->filled('is_active')) {
+                    $query->where('is_active', $request->boolean('is_active'));
+                }
+
+                if ($request->filled('maneja_credito')) {
+                    $query->where('maneja_credito', $request->boolean('maneja_credito'));
+                }
+
+                if ($request->filled('search')) {
+                    $search = trim((string) $request->get('search'));
+                    $query->where(function ($q) use ($search) {
+                        $q->where('nombre', 'ilike', "%{$search}%")
+                            ->orWhere('apellidos', 'ilike', "%{$search}%")
+                            ->orWhere('documento', 'ilike', "%{$search}%");
+                    });
+                }
+
+                $items = $query->get();
+
+                return ApiResponse::success([
+                    'items' => $items,
+                    'pagination' => [
+                        'current_page' => 1,
+                        'last_page' => 1,
+                        'per_page' => $items->count(),
+                        'total' => $items->count(),
+                    ],
+                ], 'Listado ligero de clientes.');
+            }
+
             $filters = [
                 'search' => $request->get('search'),
                 'is_active' => $request->get('is_active'),
             ];
 
+            $perPage = min(max((int) $request->input('per_page', 50), 1), 200);
             $clientes = $this->clienteService->paginate(
                 $filters,
-                1000
+                $perPage
             );
 
             return ApiResponse::success([

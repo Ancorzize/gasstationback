@@ -112,6 +112,70 @@ class MovimientoInventarioRepository implements MovimientoInventarioRepositoryIn
             ->get();
     }
 
+    public function paginate(array $filters = [], int $perPage = 50): LengthAwarePaginator
+    {
+        $query = MovimientoInventario::query()
+            ->with([
+                'producto:id,codigo,codigo_barras,nombre',
+                'bodegaOrigen:id,nombre,codigo',
+                'bodegaDestino:id,nombre,codigo',
+                'usuario:id,name,email',
+            ]);
+
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('producto', function ($sub) use ($search) {
+                    $sub->where('codigo', 'ilike', "%{$search}%")
+                        ->orWhere('codigo_barras', 'ilike', "%{$search}%")
+                        ->orWhere('nombre', 'ilike', "%{$search}%");
+                })
+                ->orWhereHas('bodegaOrigen', function ($sub) use ($search) {
+                    $sub->where('nombre', 'ilike', "%{$search}%")
+                        ->orWhere('codigo', 'ilike', "%{$search}%");
+                })
+                ->orWhereHas('bodegaDestino', function ($sub) use ($search) {
+                    $sub->where('nombre', 'ilike', "%{$search}%")
+                        ->orWhere('codigo', 'ilike', "%{$search}%");
+                })
+                ->orWhere('observacion', 'ilike', "%{$search}%");
+            });
+        }
+
+        if (!empty($filters['tipo_movimiento'])) {
+            $query->whereIn('tipo_movimiento', $filters['tipo_movimiento']);
+        }
+
+        if (isset($filters['producto_id']) && $filters['producto_id'] !== '') {
+            $query->where('producto_id', $filters['producto_id']);
+        }
+
+        if (isset($filters['bodega_origen_id']) && $filters['bodega_origen_id'] !== '') {
+            $query->where('bodega_origen_id', $filters['bodega_origen_id']);
+        }
+
+        if (isset($filters['bodega_destino_id']) && $filters['bodega_destino_id'] !== '') {
+            $query->where('bodega_destino_id', $filters['bodega_destino_id']);
+        }
+
+        if (isset($filters['user_id']) && $filters['user_id'] !== '') {
+            $query->where('user_id', $filters['user_id']);
+        }
+
+        if (!empty($filters['fecha_desde'])) {
+            $query->where('created_at', '>=', $filters['fecha_desde'] . ' 00:00:00');
+        }
+
+        if (!empty($filters['fecha_hasta'])) {
+            $query->where('created_at', '<=', $filters['fecha_hasta'] . ' 23:59:59');
+        }
+
+        return $query
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
     public function findInventario(int $productoId, int $bodegaId): ?Inventario
     {
         return Inventario::query()

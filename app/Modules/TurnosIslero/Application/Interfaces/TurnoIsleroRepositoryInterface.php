@@ -14,6 +14,8 @@ interface TurnoIsleroRepositoryInterface
 {
     public function getAll(array $filters = []): Collection;
 
+    public function paginate(array $filters = [], int $perPage = 50): LengthAwarePaginator;
+
     public function findById(int $id): ?TurnoIslero;
 
     public function getTurnoAbiertoByUser(int $userId): ?TurnoIslero;

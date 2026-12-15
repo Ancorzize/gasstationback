@@ -39,10 +39,17 @@ class TurnoIsleroController extends Controller
                 'fecha_hasta' => $request->get('fecha_hasta'),
             ];
 
-            $turnos = $this->turnoService->getAll($filters);
+            $perPage = min(max((int) $request->input('per_page', 50), 1), 200);
+            $turnos = $this->turnoService->paginate($filters, $perPage);
 
             return ApiResponse::success([
-                'items' => TurnoIsleroResource::collection($turnos),
+                'items' => TurnoIsleroResource::collection($turnos->items()),
+                'pagination' => [
+                    'current_page' => $turnos->currentPage(),
+                    'last_page' => $turnos->lastPage(),
+                    'per_page' => $turnos->perPage(),
+                    'total' => $turnos->total(),
+                ],
             ], 'Listado de turnos de islero.');
 
         } catch (\Throwable $e) {

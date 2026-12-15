@@ -30,9 +30,10 @@ class InventarioController extends Controller
                 'categoria_producto_id' => $request->get('categoria_producto_id'),
             ];
 
+            $perPage = min(max((int) $request->input('per_page', 50), 1), 200);
             $inventarios = $this->inventarioService->paginate(
                 $filters,
-                (int) $request->get('per_page', 1000)
+                $perPage
             );
 
             return ApiResponse::success([

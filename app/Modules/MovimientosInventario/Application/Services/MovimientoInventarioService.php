@@ -18,6 +18,11 @@ class MovimientoInventarioService
         return $this->repository->getAll($filters);
     }
 
+    public function paginate(array $filters = [], int $perPage = 50)
+    {
+        return $this->repository->paginate($filters, $perPage);
+    }
+
     public function trasladar(CreateMovimientoInventarioDTO $dto)
     {
         return DB::transaction(function () use ($dto) {
