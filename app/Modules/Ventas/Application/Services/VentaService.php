@@ -485,6 +485,8 @@ class VentaService
 
         $this->procesarFacturacionElectronica($ventaFinal);
 
+        \App\Modules\Dashboard\Application\Services\DashboardService::invalidateCache();
+
         return $ventaFinal;
     }
 
@@ -1175,6 +1177,8 @@ class VentaService
         });
 
         $this->procesarFacturacionElectronica($ventaFinal);
+
+        \App\Modules\Dashboard\Application\Services\DashboardService::invalidateCache();
 
         return $ventaFinal;
     }

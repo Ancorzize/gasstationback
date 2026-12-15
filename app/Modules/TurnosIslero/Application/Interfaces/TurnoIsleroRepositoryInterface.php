@@ -62,6 +62,8 @@ interface TurnoIsleroRepositoryInterface
 
     public function sumTotalCombustibleByTurnoAndManguera(int $turnoId, int $mangueraId): float;
 
+    public function getTotalesCombustibleAgrupadosPorManguera(int $turnoId): Collection;
+
     public function getVentasLubricantesDetalleByTurno(int $turnoId): Collection;
 
     public function getAbonosDetalleByTurno(int $turnoId): Collection;

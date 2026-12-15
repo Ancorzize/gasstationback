@@ -22,6 +22,23 @@ class AuthRepository implements AuthRepositoryInterface
         return $user->createToken($tokenName)->plainTextToken;
     }
 
+    public function pruneOldTokens(User $user, int $keep = 3): int
+    {
+        $keepIds = $user->tokens()
+            ->orderByDesc('id')
+            ->limit(max(1, $keep))
+            ->pluck('id')
+            ->toArray();
+
+        if (empty($keepIds)) {
+            return 0;
+        }
+
+        return (int) $user->tokens()
+            ->whereNotIn('id', $keepIds)
+            ->delete();
+    }
+
     public function deleteCurrentToken(User $user): void
     {
         $user->tokens()->delete();

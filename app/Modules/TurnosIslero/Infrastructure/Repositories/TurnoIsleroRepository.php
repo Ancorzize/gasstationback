@@ -337,6 +337,20 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             ->sum('total');
     }
 
+    public function getTotalesCombustibleAgrupadosPorManguera(int $turnoId): Collection
+    {
+        return DetalleVenta::query()
+            ->join('ventas', 'ventas.id', '=', 'detalle_ventas.venta_id')
+            ->where('ventas.turno_islero_id', $turnoId)
+            ->where('ventas.tipo_origen', 'combustible')
+            ->where('ventas.estado', 'confirmada')
+            ->whereNotNull('detalle_ventas.manguera_id')
+            ->selectRaw('detalle_ventas.manguera_id, SUM(detalle_ventas.cantidad) as galones, SUM(detalle_ventas.total) as total')
+            ->groupBy('detalle_ventas.manguera_id')
+            ->get()
+            ->keyBy('manguera_id');
+    }
+
     public function getVentasLubricantesDetalleByTurno(int $turnoId): Collection
     {
         return DetalleVenta::query()

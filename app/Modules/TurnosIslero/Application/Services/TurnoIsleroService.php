@@ -682,6 +682,8 @@ class TurnoIsleroService
             app(\App\Modules\Cartera\Application\Services\SobrantesFaltantesService::class)
                 ->registrarDesdeCierreTurno($turno->fresh(), $dto->user_id);
 
+            \App\Modules\Dashboard\Application\Services\DashboardService::invalidateCache();
+
             return $this->findById($turno->id);
         });
     }
@@ -805,12 +807,6 @@ class TurnoIsleroService
     public function resumenCierre(int $id): array
     {
         $turno = $this->findById($id);
-
-        $ventasProductos = $this->turnoRepository
-            ->getVentasLubricantesDetalleByTurno($turno->id);
-
-        $abonosRecibidos = $this->turnoRepository
-            ->getAbonosDetalleByTurno($turno->id);
 
         if (!in_array($turno->estado, ['abierto', 'pendiente_cierre'], true)) {
             throw new HttpException(
@@ -945,25 +941,20 @@ class TurnoIsleroService
             2
         );
 
+        $totalesPorManguera = $this->turnoRepository
+            ->getTotalesCombustibleAgrupadosPorManguera($turno->id);
+
         $lecturas = $turno->lecturas
-            ->map(function ($lectura) use ($turno) {
+            ->map(function ($lectura) use ($totalesPorManguera) {
 
                 $precioGalon = round(
                     (float) $lectura->precio_galon,
                     2
                 );
 
-                $galonesVendidosSistema = $this->turnoRepository
-                    ->sumGalonesCombustibleByTurnoAndManguera(
-                        $turno->id,
-                        $lectura->manguera_id
-                    );
-
-                $totalVentaSistema = $this->turnoRepository
-                    ->sumTotalCombustibleByTurnoAndManguera(
-                        $turno->id,
-                        $lectura->manguera_id
-                    );
+                $totManguera = $totalesPorManguera->get($lectura->manguera_id);
+                $galonesVendidosSistema = (float) ($totManguera->galones ?? 0);
+                $totalVentaSistema = (float) ($totManguera->total ?? 0);
 
                 $lecturaSugerida = round(
                     (float) $lectura->lectura_inicial
@@ -1764,29 +1755,25 @@ class TurnoIsleroService
 
         $canCombustible = $usuarioTurno ? $usuarioTurno->can('vender_combustible') : true;
 
+        $totalesPorMangueraRev = $canCombustible
+            ? $this->turnoRepository->getTotalesCombustibleAgrupadosPorManguera($turno->id)
+            : collect();
+
         /*
         * Lecturas de mangueras con máximo 2 decimales.
         */
         $lecturas = $canCombustible
             ? $turno->lecturas
-                ->map(function ($lectura) use ($turno) {
+                ->map(function ($lectura) use ($totalesPorMangueraRev) {
 
                     $precioGalon = round(
                         (float) $lectura->precio_galon,
                         2
                     );
 
-                    $galonesVendidosSistema = $this->turnoRepository
-                        ->sumGalonesCombustibleByTurnoAndManguera(
-                            $turno->id,
-                            $lectura->manguera_id
-                        );
-
-                    $totalVentaSistema = $this->turnoRepository
-                        ->sumTotalCombustibleByTurnoAndManguera(
-                            $turno->id,
-                            $lectura->manguera_id
-                        );
+                    $totManguera = $totalesPorMangueraRev->get($lectura->manguera_id);
+                    $galonesVendidosSistema = (float) ($totManguera->galones ?? 0);
+                    $totalVentaSistema = (float) ($totManguera->total ?? 0);
 
                     $lecturaSugerida = round(
                         (float) $lectura->lectura_inicial

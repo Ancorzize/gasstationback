@@ -60,21 +60,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -92,21 +84,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_compra',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_compra', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_compra',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_compra', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -124,21 +108,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_gasto',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_gasto', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_gasto',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_gasto', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -159,21 +135,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'created_at',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('created_at', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'created_at',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('created_at', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -235,21 +203,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -270,21 +230,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_movimiento', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_movimiento', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -322,21 +274,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -391,21 +335,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('ventas.fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('ventas.fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -458,21 +394,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'gastos.fecha_gasto',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('gastos.fecha_gasto', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'gastos.fecha_gasto',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('gastos.fecha_gasto', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -532,21 +460,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('ventas.fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('ventas.fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -611,21 +531,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('ventas.fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('ventas.fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -695,21 +607,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('ventas.fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('ventas.fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -887,21 +791,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -956,21 +852,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_gasto',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_gasto', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_gasto',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_gasto', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1026,21 +914,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_compra',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_compra', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_compra',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_compra', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1122,21 +1002,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('ventas.fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('ventas.fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1194,19 +1066,11 @@ class DashboardRepository implements DashboardRepositoryInterface
             );
 
         if ($fechaDesde) {
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('ventas.fecha_venta', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
-            $query->whereDate(
-                'ventas.fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('ventas.fecha_venta', '<=', $fechaHasta . ' 23:59:59');
         }
 
         return [
@@ -1260,19 +1124,11 @@ class DashboardRepository implements DashboardRepositoryInterface
             );
 
         if ($fechaDesde) {
-            $query->whereDate(
-                'compras.fecha_compra',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('compras.fecha_compra', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
-            $query->whereDate(
-                'compras.fecha_compra',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('compras.fecha_compra', '<=', $fechaHasta . ' 23:59:59');
         }
 
         return [
@@ -1325,21 +1181,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if($fechaDesde){
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_movimiento', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if($fechaHasta){
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_movimiento', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1386,21 +1234,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_movimiento', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_movimiento', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1470,21 +1310,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $ingresos->whereDate(
-                'fecha_movimiento',
-                '>=',
-                $fechaDesde
-            );
+            $ingresos->where('fecha_movimiento', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $ingresos->whereDate(
-                'fecha_movimiento',
-                '<=',
-                $fechaHasta
-            );
+            $ingresos->where('fecha_movimiento', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1497,21 +1329,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if ($fechaDesde) {
 
-            $egresos->whereDate(
-                'fecha_movimiento',
-                '>=',
-                $fechaDesde
-            );
+            $egresos->where('fecha_movimiento', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if ($fechaHasta) {
 
-            $egresos->whereDate(
-                'fecha_movimiento',
-                '<=',
-                $fechaHasta
-            );
+            $egresos->where('fecha_movimiento', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1549,11 +1373,11 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->where('estado', 'confirmada');
 
         if ($fechaDesde) {
-            $query->whereDate('fecha_venta', '>=', $fechaDesde);
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
-            $query->whereDate('fecha_venta', '<=', $fechaHasta);
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
         }
 
         $ventas = (float) $query->sum('total');
@@ -1646,21 +1470,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if($fechaDesde){
 
-            $query->whereDate(
-                'fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if($fechaHasta){
 
-            $query->whereDate(
-                'fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1813,21 +1629,13 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if($fechaDesde){
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_movimiento', '>=', $fechaDesde . ' 00:00:00');
 
         }
 
         if($fechaHasta){
 
-            $query->whereDate(
-                'fecha_movimiento',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_movimiento', '<=', $fechaHasta . ' 23:59:59');
 
         }
 
@@ -1909,28 +1717,16 @@ class DashboardRepository implements DashboardRepositoryInterface
 
             ->whereNotNull('fecha_vencimiento')
 
-            ->whereDate(
-                'fecha_vencimiento',
-                '<',
-                now()
-            );
+            ->where('fecha_vencimiento', '<', now()->startOfDay());
 
         if ($fechaDesde) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '>=',
-                $fechaDesde
-            );
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
 
-            $query->whereDate(
-                'fecha_venta',
-                '<=',
-                $fechaHasta
-            );
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
         }
 
         return (float) $query->sum('saldo_pendiente');
@@ -1953,11 +1749,11 @@ class DashboardRepository implements DashboardRepositoryInterface
         $turnosQuery = TurnoIslero::query()->where('estado', 'cerrado');
 
         if ($fechaDesde) {
-            $turnosQuery->whereRaw('DATE(COALESCE(fecha_cierre, fecha_apertura)) >= ?', [$fechaDesde]);
+            $turnosQuery->where('fecha_cierre', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
-            $turnosQuery->whereRaw('DATE(COALESCE(fecha_cierre, fecha_apertura)) <= ?', [$fechaHasta]);
+            $turnosQuery->where('fecha_cierre', '<=', $fechaHasta . ' 23:59:59');
         }
 
         $turnoIds = $turnosQuery->pluck('id');
@@ -1983,11 +1779,11 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->where('tipo_origen', 'pos');
 
         if ($fechaDesde) {
-            $query->whereDate('fecha_venta', '>=', $fechaDesde);
+            $query->where('fecha_venta', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
-            $query->whereDate('fecha_venta', '<=', $fechaHasta);
+            $query->where('fecha_venta', '<=', $fechaHasta . ' 23:59:59');
         }
 
         $total = round((float) $query->sum('total'), 2);
@@ -2022,11 +1818,11 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->where('saldo_pendiente', '>', 0);
 
         if ($fechaDesde) {
-            $comprasPeriodoQuery->whereDate('fecha_compra', '>=', $fechaDesde);
+            $comprasPeriodoQuery->where('fecha_compra', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
-            $comprasPeriodoQuery->whereDate('fecha_compra', '<=', $fechaHasta);
+            $comprasPeriodoQuery->where('fecha_compra', '<=', $fechaHasta . ' 23:59:59');
         }
 
         $deudaPeriodo = round((float) $comprasPeriodoQuery->sum('saldo_pendiente'), 2);
@@ -2054,11 +1850,11 @@ class DashboardRepository implements DashboardRepositoryInterface
         $query = PrestamoCliente::query()->where('estado', '!=', 'anulado');
 
         if ($fechaDesde) {
-            $query->whereDate('fecha_prestamo', '>=', $fechaDesde);
+            $query->where('fecha_prestamo', '>=', $fechaDesde . ' 00:00:00');
         }
 
         if ($fechaHasta) {
-            $query->whereDate('fecha_prestamo', '<=', $fechaHasta);
+            $query->where('fecha_prestamo', '<=', $fechaHasta . ' 23:59:59');
         }
 
         $totalPeriodo = round((float) $query->sum('valor_original'), 2);
@@ -2098,10 +1894,10 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         $periodoQuery = MovimientoSobranteFaltante::query();
         if ($fechaDesde) {
-            $periodoQuery->whereDate('fecha_movimiento', '>=', $fechaDesde);
+            $periodoQuery->where('fecha_movimiento', '>=', $fechaDesde . ' 00:00:00');
         }
         if ($fechaHasta) {
-            $periodoQuery->whereDate('fecha_movimiento', '<=', $fechaHasta);
+            $periodoQuery->where('fecha_movimiento', '<=', $fechaHasta . ' 23:59:59');
         }
 
         $netoPeriodo = round((float) $periodoQuery->sum('efecto_saldo'), 2);

@@ -27,6 +27,7 @@ class AuthService
         }
 
         $token = $this->authRepository->createToken($user);
+        $this->authRepository->pruneOldTokens($user, 3);
 
         return [
             'token' => $token,
@@ -54,6 +55,7 @@ class AuthService
         }
 
         $token = $this->authRepository->createToken($user);
+        $this->authRepository->pruneOldTokens($user, 3);
 
         return [
             'token' => $token,
