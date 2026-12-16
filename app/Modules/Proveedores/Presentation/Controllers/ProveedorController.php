@@ -28,7 +28,7 @@ class ProveedorController extends Controller
 
             if ($request->boolean('all')) {
                 $query = \App\Models\Proveedor::query()
-                    ->select(['id', 'nombre', 'documento', 'telefono', 'email', 'is_active'])
+                    ->select(['id', 'nombre', 'nit', 'telefono', 'email', 'saldo_anticipo', 'is_active'])
                     ->orderBy('nombre');
 
                 if ($request->filled('is_active')) {
@@ -39,7 +39,7 @@ class ProveedorController extends Controller
                     $search = trim((string) $request->get('search'));
                     $query->where(function ($q) use ($search) {
                         $q->where('nombre', 'ilike', "%{$search}%")
-                            ->orWhere('documento', 'ilike', "%{$search}%");
+                            ->orWhere('nit', 'ilike', "%{$search}%");
                     });
                 }
 
