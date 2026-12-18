@@ -1320,15 +1320,8 @@ class VentaService
                 );
             }
 
-            if ($venta->tipo_origen === 'combustible') {
-                throw new HttpException(
-                    422,
-                    'Las ventas de combustible no se editan individualmente. Deben ajustarse mediante lecturas de manguera.'
-                );
-            }
-
             // Capturar cliente y saldo pendiente previa a cualquier modificación
-            $oldClienteId = $venta->cliente_id;
+            $oldClienteId = $venta->cliente_id ? (int) $venta->cliente_id : null;
             $oldSaldoPendiente = (float) $venta->saldo_pendiente;
 
             $turno = null;
@@ -1353,6 +1346,95 @@ class VentaService
                         'No se puede editar una venta a crédito que ya tiene abonos de cartera aplicados. Debe anular o editar primero los abonos correspondientes.'
                     );
                 }
+            }
+
+            // Para ventas de combustible: permitir únicamente actualizar cliente y observación
+            // sin alterar galones, mangueras, inventario ni totales del turno.
+            if ($venta->tipo_origen === 'combustible') {
+                $nuevoClienteId = array_key_exists('cliente_id', $data)
+                    ? ($data['cliente_id'] ? (int) $data['cliente_id'] : null)
+                    : $oldClienteId;
+
+                $nuevaObservacion = array_key_exists('observacion', $data)
+                    ? ($data['observacion'] !== null ? trim((string) $data['observacion']) : null)
+                    : $venta->observacion;
+
+                $esCredito = $oldSaldoPendiente > 0 || $venta->tipo_venta === 'credito';
+
+                if ($esCredito && !$nuevoClienteId) {
+                    throw new HttpException(422, 'Debe seleccionar un cliente válido para una venta a crédito.');
+                }
+
+                $nuevoCliente = null;
+                if ($nuevoClienteId) {
+                    $nuevoCliente = Cliente::where('id', $nuevoClienteId)->lockForUpdate()->first();
+                    if (!$nuevoCliente) {
+                        throw new HttpException(404, 'El cliente seleccionado no existe.');
+                    }
+                    if ($esCredito && !(bool) $nuevoCliente->maneja_credito) {
+                        throw new HttpException(
+                            422,
+                            "El cliente {$nuevoCliente->nombre} no tiene crédito habilitado."
+                        );
+                    }
+                }
+
+                // Si cambió el cliente y hay saldo pendiente a crédito, trasladar la deuda en cartera
+                if ($oldSaldoPendiente > 0 && $nuevoClienteId !== $oldClienteId) {
+                    if ($oldClienteId) {
+                        $clienteAnterior = Cliente::where('id', $oldClienteId)->lockForUpdate()->first();
+                        if ($clienteAnterior) {
+                            $saldoAntAnterior = (float) $clienteAnterior->saldo_credito;
+                            $saldoNuevoAnterior = max(0, round($saldoAntAnterior - $oldSaldoPendiente, 2));
+
+                            $clienteAnterior->update(['saldo_credito' => $saldoNuevoAnterior]);
+
+                            $this->ventaRepository->createMovimientoCartera([
+                                'cliente_id' => $clienteAnterior->id,
+                                'tipo_movimiento' => 'ajuste_cambio_cliente',
+                                'origen_modulo' => 'ventas',
+                                'origen_id' => $venta->id,
+                                'valor' => $oldSaldoPendiente,
+                                'saldo_anterior' => $saldoAntAnterior,
+                                'saldo_nuevo' => $saldoNuevoAnterior,
+                                'medio_pago' => 'credito',
+                                'descripcion' => "Reasignación de crédito Venta #{$venta->id} a {$nuevoCliente?->nombre}",
+                                'user_id' => $userId,
+                                'fecha_movimiento' => now(),
+                            ]);
+                        }
+                    }
+
+                    if ($nuevoCliente) {
+                        $saldoAntNuevo = (float) $nuevoCliente->saldo_credito;
+                        $saldoNuevoCliente = round($saldoAntNuevo + $oldSaldoPendiente, 2);
+
+                        $nuevoCliente->update(['saldo_credito' => $saldoNuevoCliente]);
+
+                        $this->ventaRepository->createMovimientoCartera([
+                            'cliente_id' => $nuevoCliente->id,
+                            'tipo_movimiento' => 'venta_credito',
+                            'origen_modulo' => 'ventas',
+                            'origen_id' => $venta->id,
+                            'valor' => $oldSaldoPendiente,
+                            'saldo_anterior' => $saldoAntNuevo,
+                            'saldo_nuevo' => $saldoNuevoCliente,
+                            'medio_pago' => 'credito',
+                            'descripcion' => "Crédito combustible reasignado Venta #{$venta->id}",
+                            'user_id' => $userId,
+                            'fecha_movimiento' => now(),
+                        ]);
+                    }
+                }
+
+                $venta->update([
+                    'cliente_id' => $nuevoClienteId,
+                    'observacion' => $nuevaObservacion,
+                ]);
+
+                \App\Modules\Dashboard\Application\Services\DashboardService::invalidateCache();
+
+                return $venta->fresh(['cliente', 'usuario', 'detalles.producto', 'pagos', 'turnoIslero']);
             }
 
             $bodegaId = (int) $venta->bodega_id;
