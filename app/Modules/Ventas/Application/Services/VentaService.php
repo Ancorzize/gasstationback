@@ -1377,6 +1377,15 @@ class VentaService
                             "El cliente {$nuevoCliente->nombre} no tiene crédito habilitado."
                         );
                     }
+                    if ($oldSaldoPendiente > 0 && $nuevoClienteId !== $oldClienteId) {
+                        $cupoDisp = (float) $nuevoCliente->cupo_credito - (float) $nuevoCliente->saldo_credito;
+                        if ($cupoDisp < $oldSaldoPendiente) {
+                            throw new HttpException(
+                                422,
+                                "El cliente {$nuevoCliente->nombre} no tiene cupo de crédito suficiente."
+                            );
+                        }
+                    }
                 }
 
                 // Si cambió el cliente y hay saldo pendiente a crédito, trasladar la deuda en cartera
@@ -1391,7 +1400,7 @@ class VentaService
 
                             $this->ventaRepository->createMovimientoCartera([
                                 'cliente_id' => $clienteAnterior->id,
-                                'tipo_movimiento' => 'ajuste_cambio_cliente',
+                                'tipo_movimiento' => 'ajuste_edicion_venta',
                                 'origen_modulo' => 'ventas',
                                 'origen_id' => $venta->id,
                                 'valor' => $oldSaldoPendiente,
