@@ -1409,7 +1409,7 @@ class CarteraService
 
             if ($turnoId) {
                 $totalesTurno = $this->turnoRepository->recalcularTotalesTurno($turnoId);
-                \App\Models\TurnoIslero::where('id', $turnoId)->update($totalesTurno);
+                \App\Models\TurnoIslero::find($turnoId)?->update($totalesTurno);
             }
 
             return $this->carteraRepository->findPrestamoById($prestamo->id);
@@ -1520,7 +1520,7 @@ class CarteraService
 
             if ($prestamo->turno_islero_id) {
                 $totalesTurno = $this->turnoRepository->recalcularTotalesTurno($prestamo->turno_islero_id);
-                \App\Models\TurnoIslero::where('id', $prestamo->turno_islero_id)->update($totalesTurno);
+                \App\Models\TurnoIslero::find($prestamo->turno_islero_id)?->update($totalesTurno);
             }
 
             return $this->carteraRepository->findPrestamoById($prestamo->id);
@@ -1529,7 +1529,7 @@ class CarteraService
 
     protected function generarNumeroPrestamo(): string
     {
-        $ultimoId = (int) (PrestamoCliente::query()->lockForUpdate()->max('id') ?? 0);
+        $ultimoId = (int) (PrestamoCliente::query()->orderByDesc('id')->lockForUpdate()->value('id') ?? 0);
         $siguiente = $ultimoId + 1;
 
         do {
