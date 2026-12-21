@@ -69,7 +69,11 @@ class SobrantesFaltantesService
                 'medio_pago' => null,
                 'observacion' => $obs,
                 'registrado_por' => $aprobadoPorId,
-                'fecha_movimiento' => $fechaMovimiento ?? $turno->fecha_cierre ?? now(),
+                'fecha_movimiento' => $fechaMovimiento
+                    ?? $turno->fecha_solicitud_cierre
+                    ?? $turno->fecha_apertura
+                    ?? $turno->fecha_cierre
+                    ?? now(),
             ]);
         });
     }

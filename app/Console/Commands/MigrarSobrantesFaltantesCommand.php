@@ -70,7 +70,7 @@ class MigrarSobrantesFaltantesCommand extends Command
             $efecto = $esFaltante ? $valor : -$valor;
 
             if (!$dryRun) {
-                $fecha = ($turno->fecha_cierre ?? $turno->updated_at ?? now())->toDateTimeString();
+                $fecha = ($turno->fecha_solicitud_cierre ?? $turno->fecha_apertura ?? $turno->fecha_cierre ?? $turno->updated_at ?? now())->toDateTimeString();
                 $service->registrarDesdeCierreTurno($turno, null, $fecha);
             }
 

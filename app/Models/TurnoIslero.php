@@ -15,6 +15,7 @@ class TurnoIslero extends Model
         'estacion_id',
         'user_id',
         'fecha_apertura',
+        'fecha_solicitud_cierre',
         'fecha_cierre',
         'estado',
         'total_ventas_combustible',
@@ -42,6 +43,7 @@ class TurnoIslero extends Model
 
     protected $casts = [
         'fecha_apertura' => 'datetime',
+        'fecha_solicitud_cierre' => 'datetime',
         'fecha_cierre' => 'datetime',
         'total_ventas_combustible' => 'decimal:2',
         'total_ventas_combustible_sistema' => 'decimal:2',

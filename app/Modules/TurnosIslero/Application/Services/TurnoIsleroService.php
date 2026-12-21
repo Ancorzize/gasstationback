@@ -1553,6 +1553,7 @@ class TurnoIsleroService
                 $turno,
                 [
                     'estado' => 'pendiente_cierre',
+                    'fecha_solicitud_cierre' => now(),
 
                     'otros_movimientos' => round(
                         (float) $dto->otros_movimientos,
