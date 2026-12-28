@@ -335,7 +335,12 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
         return (float) Venta::query()
             ->where('turno_islero_id', $turnoId)
             ->where('estado', 'confirmada')
-            ->sum('saldo_pendiente');
+            ->where(function ($q) {
+                $q->where('tipo_venta', 'credito')
+                    ->orWhereRaw('(total - total_pagado) > 0');
+            })
+            ->selectRaw('COALESCE(SUM(GREATEST(total - total_pagado, 0)), 0) as total_credito')
+            ->value('total_credito');
     }
 
     public function sumPrestamosByTurno(int $turnoId): float
@@ -775,7 +780,10 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
         $creditosQuery = Venta::query()
             ->where('turno_islero_id', $turnoId)
             ->where('estado', 'confirmada')
-            ->where('saldo_pendiente', '>', 0);
+            ->where(function ($q) {
+                $q->where('tipo_venta', 'credito')
+                    ->orWhereRaw('(total - total_pagado) > 0');
+            });
 
         $abonosQuery = AbonoCartera::query()
             ->where('turno_islero_id', $turnoId)
@@ -796,7 +804,7 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
             ],
             'creditos' => [
                 'cantidad' => $creditosQuery->count(),
-                'total' => round((float) $creditosQuery->sum('saldo_pendiente'), 2),
+                'total' => round((float) (clone $creditosQuery)->selectRaw('COALESCE(SUM(GREATEST(total - total_pagado, 0)), 0) as total_credito')->value('total_credito'), 2),
             ],
             'abonos' => [
                 'cantidad' => $abonosQuery->count(),
@@ -852,7 +860,10 @@ class TurnoIsleroRepository implements TurnoIsleroRepositoryInterface
                 ])
                 ->where('turno_islero_id', $turnoId)
                 ->where('estado', 'confirmada')
-                ->where('saldo_pendiente', '>', 0)
+                ->where(function ($q) {
+                    $q->where('tipo_venta', 'credito')
+                        ->orWhereRaw('(total - total_pagado) > 0');
+                })
                 ->orderByDesc('id')
                 ->get(),
 
